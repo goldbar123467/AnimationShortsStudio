@@ -5,6 +5,8 @@
  *   /?film=<id>                         the Studio on a film: play, scrub, the director's view, the pose editors, Record
  *   /?film=<id>&still=<t>               one frame at t, drawn as a render draws it (the review tool's stills)
  *   /?film=<id>&rec=1                   the Studio held still for `npm run record` (window.__studio)
+ *   /?gallery=cast                      every model the cast can build, with its spec
+ *   /?gallery=sets                      every set, with the call that builds it
  *
  * Extra: &gfx=low (the sets' low detail), &scale=1.5 (1080p frames), &burn=1 (each frame stamped with its shot and time).
  */
@@ -55,6 +57,11 @@ async function still(def: FilmDef): Promise<void> {
 }
 
 export async function boot(): Promise<void> {
+  const gallery = params.get('gallery');
+  if (gallery) {
+    const { openGallery } = await import('./gallery');
+    return openGallery(gallery);
+  }
   const id = params.get('film');
   if (!id) {
     const { openHome } = await import('./home');

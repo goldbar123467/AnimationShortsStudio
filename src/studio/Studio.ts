@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { Film } from '../engine/Film';
 import { filmProblems, frameSize, type FilmDef, type FilmParts } from '../engine/define';
-import { camAt, shotAt } from '../engine/script';
+import { camAt, placeAt, shotAt } from '../engine/script';
 import { layoutOf } from '../engine/overlay';
 import { audio } from '../fx/Audio';
 import { buildCast, type CastSpec } from '../cast/cast';
@@ -153,6 +153,7 @@ export async function openStudio(def: FilmDef): Promise<void> {
           ['F', "director: compose in the film's frame shape, through the director's lens"],
           ['V', "director: jump to the shot camera"],
           ['C', 'director: copy a camera key at this time (paste into the script)'],
+          ['double-click', 'director: copy a path key where you clicked on the ground'],
           ['M', 'move editor (people); P clip editor (the jointed rig)'],
           ['G', 'guides: thirds, the line box, a Short’s app overlays'],
           ['B', 'burn-in: shot name and timecode'],
@@ -247,7 +248,51 @@ export async function openStudio(def: FilmDef): Promise<void> {
   const pathGroup = new THREE.Group();
   const marks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.35, 0.35, 0.06, 12), new THREE.MeshBasicMaterial({ color: '#ff5a8a' }), 64);
   const directorBits = new THREE.Group();
-  directorBits.add(helper, pathGroup, marks);
+  // every actor's way across the set, and the spot a double-click picked
+  const actorPaths = new THREE.Group();
+  let pathsFor = '';
+  const picked = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 8).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: '#7affc0' }));
+  picked.visible = false;
+  directorBits.add(helper, pathGroup, marks, actorPaths, picked);
+  const drawPaths = () => {
+    const key = `${film.setId}#${film.t < 0.05 ? 0 : 1}`;
+    if (pathsFor === key && actorPaths.children.length) return;
+    pathsFor = key;
+    actorPaths.clear();
+    S.actors.forEach((a, i) => {
+      if (a.path.length < 2) return;
+      const ground = (a.set && parts.sets[a.set]) || film.stage;
+      const color = new THREE.Color().setHSL((i * 0.137) % 1, 0.7, 0.6);
+      const pts: THREE.Vector3[] = [];
+      const t0 = a.path[0].t;
+      const t1 = a.path[a.path.length - 1].t;
+      for (let t = t0; t <= t1 + 1e-6; t += Math.max(0.05, (t1 - t0) / 300)) {
+        const p = placeAt(a.path, t);
+        pts.push(new THREE.Vector3(p.x, ground.heightAt(p.x, p.z) + p.y + 0.08, p.z));
+      }
+      actorPaths.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color })));
+      for (const k of a.path) {
+        const dot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), new THREE.MeshBasicMaterial({ color }));
+        dot.position.set(k.x, ground.heightAt(k.x, k.z) + (k.y ?? 0) + 0.1, k.z);
+        actorPaths.add(dot);
+      }
+    });
+  };
+  const ray = new THREE.Raycaster();
+  /** Double-click the set: the spot under the cursor as a path key at this time, copied. */
+  const pickGround = (e: MouseEvent) => {
+    const r = gl.domElement.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), dcam);
+    const hit = ray.intersectObject(film.stage.group, true)[0];
+    if (!hit) return;
+    const p = hit.point;
+    picked.position.set(p.x, p.y + 0.3, p.z);
+    picked.visible = true;
+    const text = `{ t: ${r2(film.t)}, x: ${r2(p.x)}, z: ${r2(p.z)} },`;
+    void navigator.clipboard?.writeText(text).catch(() => {});
+    camOut.value = `${camOut.value}${camOut.value ? '\n' : ''}${text}`;
+    toast(`Path key copied: x ${r2(p.x)}, z ${r2(p.z)} (ground ${r2(film.stage.heightAt(p.x, p.z))})`);
+  };
   const placeDirector = () => {
     dcam.position.set(orbit.at.x + Math.sin(orbit.yaw) * Math.cos(orbit.pitch) * orbit.dist, orbit.at.y + Math.sin(orbit.pitch) * orbit.dist, orbit.at.z + Math.cos(orbit.yaw) * Math.cos(orbit.pitch) * orbit.dist);
     dcam.lookAt(orbit.at);
@@ -274,6 +319,7 @@ export async function openStudio(def: FilmDef): Promise<void> {
   };
   let drag: { x: number; y: number; pan: boolean } | null = null;
   view.addEventListener('contextmenu', (e) => e.preventDefault());
+  view.addEventListener('dblclick', (e) => mode === 'director' && pickGround(e));
   view.addEventListener('pointerdown', (e) => {
     if (mode === 'shot') return;
     drag = { x: e.clientX, y: e.clientY, pan: e.button === 2 || e.shiftKey };
@@ -307,7 +353,7 @@ export async function openStudio(def: FilmDef): Promise<void> {
   }, { passive: false });
 
   // ---- the side panels
-  const camOut = h<HTMLTextAreaElement>('textarea', { readOnly: true, placeholder: 'Copied camera keys gather here.' });
+  const camOut = h<HTMLTextAreaElement>('textarea', { readOnly: true, placeholder: 'Copied camera and path keys gather here.' });
   const fovOut = h('b', null, String(dcam.fov));
   const fovIn = h<HTMLInputElement>('input', {
     type: 'range',
@@ -326,7 +372,7 @@ export async function openStudio(def: FilmDef): Promise<void> {
     'div',
     null,
     h('h4', null, "Director's camera"),
-    h('div.hint', null, 'Drag to turn, right-drag or Shift-drag to pan, wheel to come closer, Alt+wheel for the lens.'),
+    h('div.hint', null, 'Drag to turn, right-drag or Shift-drag to pan, wheel to come closer, Alt+wheel for the lens. Double-click the ground to copy a path key there.'),
     h('div.row', null, h('button', { onclick: () => snapToShot() }, 'Jump to shot camera (V)'), h('button', { onclick: () => ((compose = !compose), syncButtons()) }, 'Compose (F)')),
     h('label.slider', null, h('span', null, 'lens °'), fovIn, fovOut),
     h('div.row', null, h('button', { onclick: copyCam }, 'Copy camera key (C)')),
@@ -571,6 +617,7 @@ export async function openStudio(def: FilmDef): Promise<void> {
       });
       marks.count = Math.min(64, places.length);
       marks.instanceMatrix.needsUpdate = true;
+      drawPaths();
       film.camera.updateMatrixWorld();
       helper.update();
       film.scene.add(directorBits);

@@ -4,7 +4,7 @@
  * line; `onFace`, `lowUp` and `walk` are the close-up, the low hero shot and an actor's walk. Every helper takes the
  * film's aspect (`framing('9:16')` binds it), since where a face lands across the frame depends on its width.
  */
-import { WALK, type CamKey, type PathKey, type Shot, type V3 } from './script';
+import { WALK, placeAt, type CamKey, type PathKey, type Shot, type V3 } from './script';
 import { ASPECTS, type Aspect } from './define';
 
 export type XZ = { x: number; z: number };
@@ -137,4 +137,36 @@ export function orbit(t0: number, t1: number, c: { x: number; y: number; z: numb
 export function dolly(t0: number, t1: number, c: { x: number; y: number; z: number }, bearing: number, y: number, dist0: number, dist1: number, fov0 = 40, fov1 = fov0): CamKey[] {
   const at = (d: number): V3 => [c.x + Math.sin(bearing) * d, y, c.z + Math.cos(bearing) * d];
   return [cam(t0, at(dist0), [c.x, c.y, c.z], fov0), cam(t1, at(dist1), [c.x, c.y, c.z], fov1)];
+}
+
+/**
+ * A camera that follows an actor along its path from `t0` to `t1`: `back` behind it (along the way it moves) and
+ * `side` to its right, at `height`, looking at it `ahead` along its way at `lookY`. Returns keys every `every` s,
+ * which the shot glides through. Negative `back` leads it from in front.
+ */
+export function follow(t0: number, t1: number, path: PathKey[], o: { back?: number; side?: number; height?: number; lookY?: number; ahead?: number; fov?: number; every?: number } = {}): CamKey[] {
+  const back = o.back ?? 4;
+  const side = o.side ?? 1.2;
+  const height = o.height ?? 1.9;
+  const every = o.every ?? 0.5;
+  const out: CamKey[] = [];
+  const n = Math.max(1, Math.round((t1 - t0) / every));
+  let dir = { x: 0, z: 1 };
+  for (let i = 0; i <= n; i++) {
+    const t = t0 + ((t1 - t0) * i) / n;
+    const p = placeAt(path, t);
+    const q = placeAt(path, Math.min(t1, t + 0.25));
+    const d = Math.hypot(q.x - p.x, q.z - p.z);
+    // the way it moves, held when it stops
+    if (d > 0.01) dir = { x: (q.x - p.x) / d, z: (q.z - p.z) / d };
+    const r = { x: -dir.z, z: dir.x };
+    const ahead = o.ahead ?? 1;
+    out.push(cam(t, [p.x - dir.x * back + r.x * side, p.y + height, p.z - dir.z * back + r.z * side], [p.x + dir.x * ahead, p.y + (o.lookY ?? 1.3), p.z + dir.z * ahead], o.fov ?? 40));
+  }
+  return out;
+}
+
+/** A crane: rising (or falling) from `y0` to `y1` while it moves from `p0` to `p1`, looking at `at`. */
+export function crane(t0: number, t1: number, p0: XZ, p1: XZ, y0: number, y1: number, at: V3, fov0 = 40, fov1 = fov0): CamKey[] {
+  return [cam(t0, [p0.x, y0, p0.z], at, fov0), cam(t1, [p1.x, y1, p1.z], at, fov1)];
 }

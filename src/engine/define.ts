@@ -61,6 +61,11 @@ export interface FilmLook {
   grade?: Grade | 'set' | 'vivid' | 'soft' | 'mono' | 'warm' | 'cool' | 'none';
   /** Film grain, 0–1. */
   grain?: number;
+  /**
+   * How lines show: `box` (a speaker's name over the line in a dark box, the default) or `bold` (large outlined
+   * words with no box, as Shorts and reels caption, the name small above).
+   */
+  captions?: 'box' | 'bold';
 }
 
 export interface FilmDef {

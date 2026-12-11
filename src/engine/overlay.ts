@@ -9,10 +9,13 @@ export interface OverlayState {
   /** The bars' share in, 0–1 (0 when the film has none). */
   bars: number;
   title: { text: string; a: number } | null;
-  line: { who: string; gold: boolean; text: string; comms: boolean } | null;
+  /** The line: the text typed so far, and all of it (`full`, so a caption lays out where it will end). */
+  line: { who: string; gold: boolean; text: string; comms: boolean; full?: string } | null;
   end: { text: string; a: number } | null;
   /** How black the screen is, 0–1. */
   black: number;
+  /** How the line shows. */
+  captions?: 'box' | 'bold';
 }
 
 export const FONT = "'Pixelify Sans', 'Trebuchet MS', system-ui, sans-serif";
@@ -69,7 +72,46 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, w: number, h: number,
     ctx.shadowBlur = 0;
     ctx.globalAlpha = 1;
   }
-  if (o.line) {
+  if (o.line && o.captions === 'bold') {
+    // large outlined words, centered over the lower third, the speaker's name small over them
+    const size = px(L.tall ? 34 : 30);
+    const body = `600 ${o.line.comms ? 'italic ' : ''}${size}px ${font}`;
+    ctx.font = body;
+    const max = L.tall ? w * 0.82 : Math.min(w * 0.7, 1000 * L.unit);
+    // wrap the whole line, so words don't jump from row to row as it types
+    const full = wrap(ctx, o.line.full ?? o.line.text, max);
+    let left = o.line.text.length;
+    const rows = full.map((r) => {
+      const shown = r.slice(0, Math.max(0, left));
+      left -= r.length + 1;
+      return shown;
+    });
+    const lh = size * 1.18;
+    const by = h - L.boxBottom - full.length * lh;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.lineJoin = 'round';
+    if (o.line.who) {
+      ctx.font = `600 ${px(15)}px ${font}`;
+      ctx.lineWidth = px(4);
+      ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+      ctx.strokeText(o.line.who.toUpperCase(), w / 2, by - px(24));
+      ctx.fillStyle = o.line.gold ? '#ffd27a' : '#8ff4ff';
+      ctx.fillText(o.line.who.toUpperCase(), w / 2, by - px(24));
+    }
+    ctx.font = body;
+    ctx.lineWidth = Math.max(3, size * 0.2);
+    ctx.strokeStyle = 'rgba(0,0,0,0.9)';
+    ctx.fillStyle = '#ffffff';
+    rows.forEach((r, i) => {
+      if (!r) return;
+      // centered as the full row is, so the text grows from where it will end up
+      const x = w / 2 - ctx.measureText(full[i]).width / 2 + ctx.measureText(r).width / 2;
+      ctx.strokeText(r, x, by + i * lh);
+      ctx.fillText(r, x, by + i * lh);
+    });
+    ctx.textAlign = 'left';
+  } else if (o.line) {
     const bw = L.boxW;
     const bx = (w - bw) / 2;
     const body = `${o.line.comms ? 'italic ' : ''}${px(21)}px ${font}`;

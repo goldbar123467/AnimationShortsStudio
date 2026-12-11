@@ -9,7 +9,7 @@ import { h } from '../util/dom';
 import { STUDIO_CSS } from './css';
 
 const HOME_CSS = `
-body { overflow: auto; }
+html, body { height: auto; overflow: auto; }
 .home { max-width: 1180px; margin: 0 auto; padding: 22px 20px 60px; }
 .home h1 { font: 600 22px 'Pixelify Sans', system-ui; margin: 0 0 4px; }
 .home .sub { color: var(--dim); margin: 0 0 18px; }
@@ -46,7 +46,7 @@ export async function openHome(films: FilmDef[]): Promise<void> {
       'div.home',
       null,
       h('h1', null, 'Animation Shorts Studio'),
-      h('p.sub', null, `${films.length} film${films.length === 1 ? '' : 's'} in films/. Open one to play, scrub and frame it. `, h('code', null, 'npm run new -- my-film'), ' starts a new one; ', h('code', null, 'npm run record -- --film <id>'), ' renders an MP4.'),
+      h('p.sub', null, `${films.length} film${films.length === 1 ? '' : 's'} in films/. Open one to play, scrub and frame it. `, h('code', null, 'npm run new -- my-film'), ' starts a new one; ', h('code', null, 'npm run record -- --film <id>'), ' renders an MP4. Browse the ', h('a', { href: '?gallery=cast', style: { color: 'var(--cyan)' } }, 'cast'), ' and the ', h('a', { href: '?gallery=sets', style: { color: 'var(--cyan)' } }, 'sets'), '.'),
       films.length ? h('div.cards', null, ...cards) : h('p', null, 'No films yet. Run ', h('code', null, 'npm run new -- my-film'), '.'),
     ),
   );

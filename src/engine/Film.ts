@@ -522,9 +522,9 @@ export class Film {
     }
     const sh = this.shown;
     const l = sh ? this.lines.get(sh.id) : undefined;
-    const line = sh && l ? { who: sh.who, gold: l.gold, text: sh.plain.slice(0, sh.typed), comms: sh.comms } : null;
+    const line = sh && l ? { who: sh.who, gold: l.gold, text: sh.plain.slice(0, sh.typed), comms: sh.comms, full: sh.plain } : null;
     const end = S.end && t >= S.end.at ? { text: S.end.text, a: Math.min(1, (t - S.end.at) / 0.8) } : null;
-    return { bars, title, line, end, black };
+    return { bars, title, line, end, black, captions: this.def.look?.captions ?? 'box' };
   }
 
   /** Draw the overlay over a frame already on `ctx` (w × h), as the screen shows it. */

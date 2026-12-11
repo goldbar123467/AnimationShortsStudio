@@ -12,7 +12,9 @@
  *   npm run review -- bench the-glade --at 2,12 --gfx low      draw calls, triangles and ms a frame
  *   npm run review -- film out/the-glade.mp4 --at 3,10,20      frames out of a rendered film
  *   npm run review -- sound out/the-glade.mp4                  loudness and peak a second; silence and clipping flagged
- *   npm run review -- srt the-glade                            its lines as subtitles → out/the-glade.srt
+ *   npm run review -- srt the-glade                            its lines as subtitles → out/the-glade-srt.srt
+ *   npm run review -- poster the-glade [--at 12] [--scale 1.5] a full-size frame for an upload's thumbnail
+ *   npm run review -- gif out/the-glade.mp4 --from 10 --to 14 [--width 480]   a looping GIF of a stretch
  *
  * `--url http://localhost:5173` uses a running dev server (else one is started). Needs ffmpeg on the PATH.
  */
@@ -25,9 +27,10 @@ import { arg, dataBytes, devServer, launchBrowser, openPage } from './lib/browse
 import { loadFilm, loadFilms } from './lib/films';
 
 const [cmd, target] = process.argv.slice(2);
-const out = arg('out', `out/${(target ?? 'review').replace(/.*\//, '').replace(/\.mp4$/, '')}-${cmd}.${cmd === 'srt' ? 'srt' : 'png'}`);
+const EXT: Record<string, string> = { srt: 'srt', gif: 'gif' };
+const out = arg('out', `out/${(target ?? 'review').replace(/.*\//, '').replace(/\.mp4$/, '')}-${cmd}.${EXT[cmd] ?? 'png'}`);
 const cols = Number(arg('cols', '3'));
-const USAGE = 'usage: npm run review -- check | shots|cuts|stills|bench|srt <film> [--at t,…] [--out f] | film <file.mp4> --at t,… | sound <file.mp4>';
+const USAGE = 'usage: npm run review -- check | shots|cuts|stills|bench|srt|poster <film> [--at t,…] [--out f] | film <file.mp4> --at t,… | sound <file.mp4> | gif <file.mp4> --from a --to b';
 /** A second quieter than this is silent; a peak over `HOT_DB` is too hot, one at full scale clips. */
 const SILENT_DB = -50;
 const HOT_DB = -1;
@@ -192,6 +195,35 @@ if (cmd === 'check') {
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, srt);
   console.log(`${out} · ${f.script.lines.length} lines${f.script.warps.length ? ' (the film has slow motion: times after it are story time)' : ''}`);
+} else if (cmd === 'poster') {
+  const def = await loadFilm(target);
+  const at = Number(arg('at', String(def.poster ?? def.script.dur / 3)));
+  const server = await devServer(process.argv.includes('--url') ? arg('url', '') : undefined);
+  const browser = await launchBrowser();
+  const errors: string[] = [];
+  try {
+    const page = await openPage(browser, server.url, `film=${encodeURIComponent(target)}&rec=1&scale=${arg('scale', '1.5')}`, [1920, 1920], errors);
+    const url = (await page.evaluate(`(() => { window.__studio.seek(${Math.max(0, at - 0.5)}); window.__studio.skip(${at >= 0.5 ? 15 : Math.round(at * 30)}, 1 / 30); return window.__studio.frame(0, 0.97); })()`)) as string;
+    mkdirSync(dirname(out), { recursive: true });
+    const jpg = out.replace(/\.png$/, '.jpg');
+    writeFileSync(jpg, dataBytes(url));
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', jpg, out]);
+    console.log(`${out} · ${def.title} at ${at} s`);
+  } finally {
+    await browser.close();
+    server.stop();
+  }
+  for (const e of errors) console.error(e);
+} else if (cmd === 'gif') {
+  // two passes: a palette from the stretch, then the GIF in it
+  const from = arg('from', '0');
+  const to = arg('to', String(Number(from) + 4));
+  const width = arg('width', '480');
+  const fps = arg('fps', '15');
+  const vf = `fps=${fps},scale=${width}:-1:flags=lanczos`;
+  mkdirSync(dirname(out), { recursive: true });
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', from, '-to', to, '-i', target, '-vf', `${vf},split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`, '-loop', '0', out]);
+  console.log(`${out} · ${from}–${to} s at ${width} px, ${fps} fps`);
 } else {
   console.error(USAGE);
   process.exit(1);
