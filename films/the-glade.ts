@@ -70,7 +70,7 @@ export default defineFilm({
     title: { at: 1.0, dur: 3.4, text: 'The Glade' },
     shots: [
       shot(0, 'G1 wide, the glade at morning', [cam(0, [9, 6.5, 15], [0, 1.2, 0], 44), cam(5, [7, 5.2, 12], [0, 1.2, 0.5], 42)]),
-      shot(5, 'G2 Holt on the path', [cam(5, [3.5, 2.4, -6], [7, 2.6, -21], 40), cam(9.5, [-3.2, 1.7, 4.5], [1.4, 1.3, 0.4], 40)]),
+      shot(5, 'G2 Holt on the path', [cam(5, [3.5, 2.4, -6], [7, 2.6, -21], 40), cam(9.5, [6.5, 1.8, 4.5], [1.2, 1.3, 0.2], 40)]),
       shot(ARRIVE, 'G3 Wren at the fire', [F.onFace(ARRIVE, WREN, 1.55, HOLT, 2.6, 30, -0.5, -0.15)]),
       shot(L1, 'G4 OTS on Holt: the smoke', [ots(L1, WREN, HOLT), ots(L2, WREN, HOLT, 32)]),
       shot(L2, 'G5 Wren: anyone', [single(L2, WREN, HOLT, WREN)]),

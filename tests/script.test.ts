@@ -70,3 +70,34 @@ describe('the camera and the actors', () => {
     expect(faceAt(path, 4)).toBe('walk');
   });
 });
+
+describe('framing', () => {
+  it('keeps a wide lens as it is and widens it for a tall frame', async () => {
+    const { framing } = await import('../src/engine/frame');
+    expect(framing('16:9').lens(32)).toBe(32);
+    expect(framing('2.39:1').lens(32)).toBe(32);
+    const tall = framing('9:16').lens(32);
+    expect(tall).toBeGreaterThan(48);
+    expect(tall).toBeLessThan(62);
+    expect(framing('1:1').lens(32)).toBeGreaterThan(32);
+    expect(framing('1:1').lens(32)).toBeLessThan(tall);
+  });
+
+  it('aims so a face lands where it is asked, in any frame', async () => {
+    const { framing } = await import('../src/engine/frame');
+    const { PerspectiveCamera, Vector3 } = await import('three');
+    for (const [aspect, ar] of [['16:9', 16 / 9], ['9:16', 9 / 16]] as const) {
+      const F = framing(aspect);
+      const p = [0, 1.7, 6] as const;
+      const face = [0.4, 1.62, 0] as const;
+      const l = F.aim(p, face, 0.3, 0.2, 40);
+      const c = new PerspectiveCamera(40, ar, 0.1, 100);
+      c.position.set(...p);
+      c.lookAt(...l);
+      c.updateMatrixWorld();
+      const v = new Vector3(...face).project(c);
+      expect(v.x).toBeCloseTo(0.3, 1);
+      expect(v.y).toBeCloseTo(0.2, 1);
+    }
+  });
+});

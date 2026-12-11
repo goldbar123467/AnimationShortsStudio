@@ -40,6 +40,12 @@ export function walk(t0: number, t1: number, a: XZ, b: XZ): PathKey[] {
 
 export interface Framing {
   aspect: number;
+  /**
+   * A lens for this frame that covers about what `fov` covers in a wide frame: unchanged for 16:9 and wider; wider
+   * for a tall frame, halfway (geometrically) between keeping its height and keeping its width, so a close-up in a
+   * Short still has room round the face.
+   */
+  lens(fov: number): number;
   /** The look point from `p` that puts `q` at (`sx`, `sy`) on screen, each −1 to 1 across the frame. */
   aim(p: V3, q: V3, sx: number, sy: number, fov: number): V3;
   /**
@@ -72,8 +78,14 @@ export function framing(aspect: Aspect | number = '16:9'): Framing {
   };
   // a narrow frame has little room beside a face: hold faces nearer the middle
   const across = Math.min(1, ar / (16 / 9));
+  const lens = (fov: number) => {
+    if (ar >= 16 / 9) return fov;
+    const k = Math.sqrt(16 / 9 / ar);
+    return Math.round(((2 * Math.atan(Math.tan(((fov / 2) * Math.PI) / 180) * k) * 180) / Math.PI) * 10) / 10;
+  };
   return {
     aspect: ar,
+    lens,
     aim,
     ots(hero, other, fov, o = {}) {
       const f = norm(hero, other);
