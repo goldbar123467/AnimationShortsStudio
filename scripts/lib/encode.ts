@@ -36,7 +36,7 @@ export function nvencTest(): { ok: boolean; why: string } {
   if (r.error) return { ok: false, why: `no ffmpeg (${r.error.message})` };
   if (r.status === 0) return { ok: true, why: '' };
   // the first line, without ffmpeg's `[h264_nvenc @ 0x...]` tag
-  const err = (r.stderr.trim().split('\n').find((l) => l.trim()) ?? `exit ${r.status}`).replace(/^\[[^\]]*\]\s*/, '');
+  const err = (r.stderr.split(/\r?\n/).map((l) => l.trim()).find(Boolean) ?? `exit ${r.status}`).replace(/^\[[^\]]*\]\s*/, '');
   return { ok: false, why: /Unknown encoder/.test(err) ? 'this ffmpeg has no NVENC' : err.slice(0, 160) };
 }
 

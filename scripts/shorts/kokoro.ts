@@ -104,7 +104,7 @@ export function setupKokoro(dir = KOKORO): void {
     const sums = files.get('package/voices/SHA256SUMS');
     if (!sums || sha256(sums) !== VOICES.sums) throw new Error(`${VOICES.tgz}: its SHA256SUMS is not the pinned one`);
     mkdirSync(bins, { recursive: true });
-    for (const line of sums.toString('utf8').split('\n').filter((l) => l.trim())) {
+    for (const line of sums.toString('utf8').split(/\r?\n/).filter((l) => l.trim())) {
       const [sum, file] = line.trim().split(/\s+\*?/);
       const body = files.get(`package/voices/${file}`);
       if (!body || sha256(body) !== sum) throw new Error(`${VOICES.tgz}: ${file} is missing or does not match its sum`);

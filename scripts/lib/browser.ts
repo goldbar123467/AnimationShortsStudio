@@ -101,7 +101,7 @@ export async function rendererOf(browser: Browser): Promise<string> {
   }
 }
 
-const firstLine = (e: unknown) => String((e as Error)?.message ?? e).split('\n')[0].slice(0, 160);
+const firstLine = (e: unknown) => String((e as Error)?.message ?? e).split(/\r?\n/)[0].slice(0, 160);
 
 /** Try each way to the card; the first that WebGL says is not software wins. */
 export async function pickEngine(mode: GpuMode = gpuMode()): Promise<Engine> {

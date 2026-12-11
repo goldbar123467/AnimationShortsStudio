@@ -33,7 +33,7 @@ const nodeOk = major > 20 || (major === 20 && minor >= 19);
 line(nodeOk, 'node', process.versions.node);
 if (!nodeOk) fix.push(`Node 20.19 or newer: ${install({ win: 'winget install OpenJS.NodeJS.LTS', linux: 'https://nodejs.org', mac: 'brew install node' })}`);
 
-const version = (s: string | null) => (s ? (/^\S+ version \S+/.exec(s)?.[0] ?? s.split('\n')[0]) : null);
+const version = (s: string | null) => (s ? (/^\S+ version \S+/.exec(s)?.[0] ?? s.split(/\r?\n/)[0]) : null);
 const ff = version(out('ffmpeg', ['-hide_banner', '-version']));
 line(!!ff, 'ffmpeg', ff ?? 'not on the PATH');
 const probe = version(out('ffprobe', ['-hide_banner', '-version']));
@@ -41,7 +41,7 @@ line(!!probe, 'ffprobe', probe ?? 'not on the PATH');
 if (!ff || !probe) fix.push(`ffmpeg and ffprobe: ${install({ win: 'winget install Gyan.FFmpeg (then open a new terminal)', linux: 'sudo apt install ffmpeg', mac: 'brew install ffmpeg' })}`);
 
 const smi = out('nvidia-smi', ['--query-gpu=index,name,driver_version,memory.total', '--format=csv,noheader']);
-if (smi) for (const g of smi.split('\n')) line(true, 'nvidia', g.split(',').map((s) => s.trim()).join(' · '));
+if (smi) for (const g of smi.split(/\r?\n/)) line(true, 'nvidia', g.split(',').map((s) => s.trim()).join(' · '));
 else line(null, 'nvidia', 'no nvidia-smi (no NVIDIA driver here, or it is not on the PATH)');
 
 if (ff) {
@@ -70,7 +70,7 @@ if (haveFull) {
       const r = await rendererOf(b);
       line(!SOFTWARE.test(r) ? true : smi || wsl ? false : null, t.name, r);
     } catch (e) {
-      line(smi || wsl ? false : null, t.name, String((e as Error).message).split('\n')[0].slice(0, 140));
+      line(smi || wsl ? false : null, t.name, String((e as Error).message).split(/\r?\n/)[0].slice(0, 140));
     } finally {
       await b?.close().catch(() => {});
     }
@@ -109,7 +109,7 @@ if (!process.argv.includes('--quick') && haveFull) {
       ms[label] = (Date.now() - t0) / 30;
       line(true, label, `${ms[label].toFixed(0)} ms a frame · ${(1000 / ms[label]).toFixed(1)} frames a second · a 30 s film's frames in about ${((900 * ms[label]) / 1000).toFixed(0)} s`);
     } catch (err) {
-      line(false, label, String(err).split('\n')[0]);
+      line(false, label, String(err).split(/\r?\n/)[0]);
     } finally {
       await b.close();
       for (const e2 of errors) console.log(`    ${e2}`);
