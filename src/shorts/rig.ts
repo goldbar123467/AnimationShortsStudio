@@ -228,7 +228,8 @@ export const ACTS: Record<string, ActFn> = {
   // flat on his back, dizzy
   fall: (u) => ({ lean: -1.5 * ease(u / 0.22), y: 0.16 * ease(u / 0.22), armL: [0, 0, 1.25], armR: [0, 0, -1.25], legL: -0.35, legR: 0.15, head: [0.1, 0.35 * s(u * 7), 0] }),
   // sitting on a stool (legs out in front), hands on the table
-  sit: (_u, t) => ({ y: SIT_Y, legL: -1.45, legR: -1.45, armL: [-1.05, 0, 0.06], armR: [-1.05, 0, -0.06], head: [0.18 + 0.03 * s(t * 1.3), 0.05 * s(t * 0.7), 0] }),
+  // hands resting on the desk top in front (at -1.05 they went through it)
+  sit: (_u, t) => ({ y: SIT_Y, legL: -1.45, legR: -1.45, armL: [-1.17, 0, 0.06], armR: [-1.17, 0, -0.06], head: [0.18 + 0.03 * s(t * 1.3), 0.05 * s(t * 0.7), 0] }),
   sitThink: (_u, t) => ({ y: SIT_Y, legL: -1.45, legR: -1.45, armL: [-1.05, 0, 0.06], armR: [-2.35, 0.35, -0.3], head: [0.1, 0, 0.18 + 0.04 * s(t * 2)] }),
   sitTalk: (_u, t) => ({ y: SIT_Y, legL: -1.45, legR: -1.45, armL: [-1.05, 0, 0.06], armR: [-1.4 - 0.2 * s(t * 4), 0, -0.25], head: [0.05 * s(t * 7), 0.1 * s(t * 1.3), 0] }),
   // a piece slammed down: the hand up, then down hard
@@ -243,7 +244,7 @@ export const ACTS: Record<string, ActFn> = {
   scribble: (_u, t) => ({ y: SIT_Y, legL: -1.45, legR: -1.45, lean: 0.12, armL: [-1.1, 0, 0.12], armR: [-1.25 + 0.12 * s(t * 38), 0.25 * s(t * 31), -0.12], head: [0.4, 0.06 * s(t * 9), 0] }),
   sleepWrite: (_u, t) => ({ y: SIT_Y, legL: -1.45, legR: -1.45, lean: 0.38, armL: [-1.55, 0.4, 0.35], armR: [-1.15 + 0.1 * s(t * 34), 0.2 * s(t * 27), -0.1], head: [0.7, 0, 0.35 + 0.03 * s(t * 1.5)] }),
   paperUp: (_u, t) => ({ y: SIT_Y, legL: -1.45, legR: -1.45, armL: [-1.95, -0.3, 0.12], armR: [-1.95, 0.3, -0.12], head: [0.05, 0.03 * s(t * 2), 0] }),
-  sitStill: () => ({ y: SIT_Y, legL: -1.45, legR: -1.45, armL: [-1.05, 0, 0.06], armR: [-1.05, 0, -0.06] }),
+  sitStill: () => ({ y: SIT_Y, legL: -1.45, legR: -1.45, armL: [-1.17, 0, 0.06], armR: [-1.17, 0, -0.06] }),
   sitSweat: (_u, t) => ({ y: SIT_Y + 0.006 * s(t * 47), legL: -1.45, legR: -1.45, armL: [-1.05, 0, 0.06], armR: [-2.25, 0.35, -0.3], head: [0.12 + 0.02 * s(t * 41), 0, 0.1] }),
   sitClap: (_u, t) => ({ y: SIT_Y, legL: -1.45, legR: -1.45, armL: [-1.3, 0, 0.3 + 0.28 * Math.abs(s(t * 9))], armR: [-1.3, 0, -0.3 - 0.28 * Math.abs(s(t * 9))], head: [-0.1, 0, 0] }),
   clap: (_u, t) => ({ armL: [-1.3, 0, 0.32 + 0.3 * Math.abs(s(t * 9))], armR: [-1.3, 0, -0.32 - 0.3 * Math.abs(s(t * 9))], head: [-0.1, 0, 0], y: Math.abs(s(t * 9)) * 0.02 }),
