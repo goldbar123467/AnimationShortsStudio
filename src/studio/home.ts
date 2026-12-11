@@ -7,6 +7,7 @@ import { Film } from '../engine/Film';
 import { frameSize, type FilmDef } from '../engine/define';
 import { h } from '../util/dom';
 import { STUDIO_CSS } from './css';
+import { setGfx } from '../fx/gfx';
 
 const HOME_CSS = `
 html, body { height: auto; overflow: auto; }
@@ -27,6 +28,8 @@ html, body { height: auto; overflow: auto; }
 
 export async function openHome(films: FilmDef[]): Promise<void> {
   document.title = 'Animation Shorts Studio';
+  // thumbnails are small: low detail draws them sooner
+  setGfx('low');
   document.head.append(h('style', null, STUDIO_CSS + HOME_CSS));
   const thumbs = new Map<string, HTMLElement>();
   const cards = films.map((f) => {

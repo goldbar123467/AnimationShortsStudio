@@ -5,7 +5,7 @@ import { Particles } from '../fx/Particles';
 import { GradePass } from '../fx/Grade';
 import { NEUTRAL_GRADE, type ColorFilter, type Grade } from '../fx/gradeMath';
 import { buildCast } from '../cast/cast';
-import { EMOTE_TIME, isEmote, type CharModel } from '../cast/Model';
+import { CharModel, EMOTE_TIME, isEmote, type MoveFxSink } from '../cast/Model';
 import { MOVES } from '../cast/moves';
 import { MercModel } from '../cast/MercModel';
 import { THEME, DUCK, MOVE_SOUNDS, STEP_CAP, STEP_MIN_SPEED, STEP_SFX, heardAt, stride } from './sound';
@@ -79,6 +79,30 @@ export class Film {
   private arrows: { mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number; dur: number }[] = [];
   private readonly focus = new THREE.Vector3();
   private grader: GradePass | null = null;
+  /** People's weapon moves: a trail through the swing and the move's own strike-frame look. */
+  private readonly moveSink: MoveFxSink = {
+    moveStart: (m, _id, def) => {
+      if (!def.trail || !m.root.parent || !m.root.visible) return;
+      for (const k of def.hand === 'both' ? (['R', 'L'] as const) : ([def.hand ?? 'R'] as const)) {
+        const hand = k === 'L' ? m.handL : m.handR;
+        const reach = k === 'L' ? m.reachL : m.reachR;
+        if (hand && reach > 0.25) this.effects.moveTrail(m, hand, reach, m.trailColor, def.trail[0], def.trail[1]);
+      }
+    },
+    moveStrike: (m, _id, def) => {
+      const fx = def.fx;
+      if (!fx || !m.root.parent || !m.root.visible) return;
+      const f = m.root.rotation.y;
+      const x = m.root.position.x + Math.sin(f) * (fx.at ?? 0);
+      const z = m.root.position.z + Math.cos(f) * (fx.at ?? 0);
+      const col = fx.color ?? m.trailColor;
+      if (fx.kind === 'flash') this.effects.flashDisc(x, z, fx.r, col, 0.3);
+      else if (fx.kind === 'ring') this.effects.shockwave(x, z, fx.r, col, 0.35);
+      else if (fx.kind === 'burst') this.particles.burst(x, 1, z, 14, [col, '#ffffff'], { glow: true, speed: 2 + fx.r * 2, up: 2 });
+      else if (fx.kind === 'bolt') this.effects.lightning(x, z, col);
+      else this.particles.burst(x, 0.2, z, 12, ['#b8a888', '#8a7a6a'], { speed: 1.5 + fx.r * 2, up: 2, size: 0.2 });
+    },
+  };
 
   constructor(
     readonly def: FilmDef,
@@ -98,6 +122,7 @@ export class Film {
     this.air = (S.air ?? []).find((c) => c.at <= 0)?.vol ?? 1;
     this.showSet(setAt(S, 0) ?? Object.keys(this.sets)[0]);
     this.lines = filmLines(def);
+    CharModel.fx = this.moveSink;
     for (const d of S.actors) this.castActor(d);
     if (opts.sound && this.parts.score !== null) {
       audio.startMusic(this.parts.score ?? SCORE);
@@ -575,6 +600,7 @@ export class Film {
   /** Free it; `keepSets` leaves the sets standing for the next Film made on the same parts (the Studio's seeks). */
   dispose(keepSets = false): void {
     this.stopAir(0.3);
+    if (CharModel.fx === this.moveSink) CharModel.fx = null;
     for (const a of this.actors.values()) {
       if (a.merc) a.merc.detach();
       else a.model?.dispose();

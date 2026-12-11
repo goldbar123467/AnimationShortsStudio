@@ -131,8 +131,8 @@ const FACES: Record<string, { rows: string[]; pal?: Record<string, string> }> = 
 export type ActionType = 'swing' | 'swing2' | 'thrust' | 'shoot' | 'cast' | 'slam' | 'spin' | 'whirl' | EmoteId | (string & {});
 
 /**
- * Where moves draw their trails and strike effects: the browser's
- * running Game sets it; the server sets none.
+ * Where moves draw their trails and strike effects: the film playing sets it;
+ * with none set (tests, the galleries) moves draw none.
  */
 export interface MoveFxSink {
   moveStart(m: CharModel, id: string, def: MoveDef): void;
@@ -303,7 +303,7 @@ export class CharModel {
     return [side, side, side, side, front, side];
   }
 
-  /** Online: called on every animation so it can be mirrored to other players. */
+  /** Called on every animation (a hook for whoever wants to follow them). */
   onPlay: ((type: ActionType, dur: number) => void) | null = null;
 
   /**

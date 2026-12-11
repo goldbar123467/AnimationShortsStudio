@@ -58,7 +58,7 @@ export function place(w: BlockWorld, at: { x: number; y: number; z: number }): T
 const local = (w: BlockWorld, at: { x: number; z: number }, x: number, z: number): [number, number] => [Math.floor(x - at.x + w.w / 2), Math.floor(z - at.z + w.d / 2)];
 
 /**
- * One small island on its own, for another set's sky (the Crossroads tour's "Orbit has the rest"): a grass disc on
+ * One small island on its own, for another set's sky: a grass disc on
  * its cone of earth and stone, a tree on it.
  */
 export function farIsland(r: number, seed: number): THREE.Object3D {

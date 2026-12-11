@@ -165,7 +165,7 @@ export function coinsProp(): THREE.Object3D {
   return g;
 }
 
-// ---- the Crossroads tour's second half
+// ---- a town's furniture: stalls, racks, an anvil, a notice post
 
 /** A low crate to sit on (the Wanderer's). */
 export function seat(): THREE.Object3D {

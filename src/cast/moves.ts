@@ -805,7 +805,7 @@ export const MOVES: Record<string, MoveDef> = {
     { t: 0.3, e: 'out', p: { aR: -1.2, zR: 0.2, hR: 0.6, aL: -0.8, tx: 0.08 } },
     { t: 0.8, p: { aR: -1.2, zR: 0.2, hR: 0.6, aL: -0.8, tx: 0.08 } },
   ] },
-  // the Crossroads' people and the story scenes' gestures, on the off hand where the weapon hand is full
+  // the gestures people make in films, on the off hand where the weapon hand is full
   cs_wave: { hit: 0, dur: 1.4, keys: [
     { t: 0.18, e: 'out', p: { aL: -2.75, zL: -0.65, hd: -0.05 } },
     { t: 0.36, p: { aL: -2.75, zL: -0.25 } },
