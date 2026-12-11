@@ -18,7 +18,7 @@ The format is [docs/film-format.md](../../../docs/film-format.md). The three fil
 
 ## 2. Look before rendering
 
-1. `npm run review -- shots <id>`, then `npm run review -- stills <id> --at <the middle of every shot> --cols 4`. Read the image.
+1. `npm run review -- shots <id>`, then `npm run review -- stills <id> --at <the middle of every shot> --cols 4`. Read the image. `npm run review -- clips <id>` measures anyone into anyone, a prop or the ground (the anti-lazy skill).
 2. In the Studio's director view (`D`), put the camera where you want it and press `C` to copy a key; double-click the ground for a path key.
 3. Fix and repeat until a pass finds nothing.
 
