@@ -57,6 +57,7 @@ export default defineFilm({
   title: 'The Glade',
   aspect: '16:9',
   look: { grade: 'set', grain: 0.25 },
+  poster: 12,
   cast: {
     wren: { person: { preset: 'ranger_trainer' }, name: 'Wren', voice: 240, gold: true },
     holt: { person: { preset: 'warrior_trainer', weapon: 'sword' }, name: 'Holt', voice: 150 },

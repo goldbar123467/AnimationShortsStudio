@@ -78,6 +78,8 @@ export interface FilmDef {
   script: CutsceneScript;
   build(quality: 'low' | 'high'): FilmParts;
   look?: FilmLook;
+  /** The moment its thumbnail shows, s (a third of the way in if not given). */
+  poster?: number;
 }
 
 export function defineFilm(f: FilmDef): FilmDef {

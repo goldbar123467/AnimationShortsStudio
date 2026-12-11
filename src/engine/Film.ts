@@ -485,6 +485,21 @@ export class Film {
     if (this.t >= S.dur) this.finish();
   }
 
+  /**
+   * Step on to `t` without a sound (a seek fast-forwards every frame between), then take the sound up from there:
+   * the set's air and the music's level. A film only runs forward; the Studio makes a new one to go back.
+   */
+  seekTo(t: number, fps = 30): void {
+    const was = this.opts.sound;
+    this.opts.sound = false;
+    while (this.t < t - 1e-6 && !this.done) this.step(Math.min(1 / fps, t - this.t));
+    this.opts.sound = was;
+    if (!was || this.done) return;
+    this.stopAir(0.2);
+    this.beds = (this.stage.air ?? []).map((b) => ({ bed: audio.bed(b.kind, b.vol * this.air, 0.4), vol: b.vol }));
+    audio.intensity = this.musicAt(this.t);
+  }
+
   private musicAt(t: number): number {
     let v = 0;
     for (const k of this.def.script.music) if (k.at <= t) v = k.v;
@@ -557,19 +572,24 @@ export class Film {
     this.grader.render(renderer, gr?.g ?? NEUTRAL_GRADE, gr?.f ?? 'off', () => renderer.render(this.scene, this.camera), grain, this.t);
   }
 
-  dispose(): void {
+  /** Free it; `keepSets` leaves the sets standing for the next Film made on the same parts (the Studio's seeks). */
+  dispose(keepSets = false): void {
     this.stopAir(0.3);
     for (const a of this.actors.values()) {
       if (a.merc) a.merc.detach();
       else a.model?.dispose();
+      a.root.parent?.remove(a.root);
     }
     for (const ar of this.arrows) this.scene.remove(ar.mesh);
-    for (const st of Object.values(this.sets)) st.dispose();
+    if (!keepSets) for (const st of Object.values(this.sets)) st.dispose();
+    else for (const st of Object.values(this.sets)) this.scene.remove(st.group);
+    this.particles.group.parent?.remove(this.particles.group);
+    this.effects.group.parent?.remove(this.effects.group);
     this.grader?.dispose();
   }
 
   /** The actors as they stand, for the director's view. */
-  actorPlaces(): { id: string; x: number; z: number; visible: boolean }[] {
-    return [...this.actors.values()].map((a) => ({ id: a.def.id, x: a.x, z: a.z, visible: a.root.visible }));
+  actorPlaces(): { id: string; x: number; y: number; z: number; visible: boolean }[] {
+    return [...this.actors.values()].map((a) => ({ id: a.def.id, x: a.x, y: a.root.position.y, z: a.z, visible: a.root.visible }));
   }
 }
