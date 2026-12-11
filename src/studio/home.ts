@@ -7,6 +7,7 @@ import { Film } from '../engine/Film';
 import { frameSize, type FilmDef } from '../engine/define';
 import { h } from '../util/dom';
 import { STUDIO_CSS } from './css';
+import { fontsReady } from './fonts';
 import { setGfx } from '../fx/gfx';
 
 const HOME_CSS = `
@@ -31,6 +32,7 @@ export async function openHome(films: FilmDef[]): Promise<void> {
   // thumbnails are small: low detail draws them sooner
   setGfx('low');
   document.head.append(h('style', null, STUDIO_CSS + HOME_CSS));
+  await fontsReady();
   const thumbs = new Map<string, HTMLElement>();
   const cards = films.map((f) => {
     const thumb = h('div.thumb', null, h('span.m', null, 'drawing…'));

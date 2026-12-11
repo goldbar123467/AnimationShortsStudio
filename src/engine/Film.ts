@@ -554,7 +554,14 @@ export class Film {
 
   /** Draw the overlay over a frame already on `ctx` (w × h), as the screen shows it. */
   drawOverlay(ctx: CanvasRenderingContext2D, w: number, h: number): void {
-    drawOverlay(ctx, w, h, this.overlayState());
+    const own = this.parts.overlay;
+    if (!own) return drawOverlay(ctx, w, h, this.overlayState());
+    own(ctx, w, h, this.t);
+    const black = this.overlayState().black;
+    if (black > 0) {
+      ctx.fillStyle = `rgba(0,0,0,${black})`;
+      ctx.fillRect(0, 0, w, h);
+    }
   }
 
   // ---- the end

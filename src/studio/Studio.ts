@@ -28,6 +28,7 @@ import { openRigEditor } from './rigEditor';
 import { burnIn } from './burn';
 import { installHook } from './hook';
 import { params } from './boot';
+import { fontsReady } from './fonts';
 
 const FPS = 30;
 const SPEEDS = [1, 0.5, 0.25, 0.1, 2];
@@ -52,11 +53,7 @@ export async function openStudio(def: FilmDef): Promise<void> {
   const saved: Partial<Saved> = rec ? {} : JSON.parse(sessionStorage.getItem(key) ?? '{}');
   document.title = `${def.title} · Studio`;
   document.head.append(h('style', null, STUDIO_CSS));
-  try {
-    await Promise.all([document.fonts.load("20px 'Pixelify Sans'"), document.fonts.load("600 20px 'Pixelify Sans'")]);
-  } catch {
-    /* a system font then */
-  }
+  await fontsReady();
 
   // ---- the film, its sets built once and kept across seeks
   const parts: FilmParts = def.build(quality);
@@ -206,16 +203,19 @@ export async function openStudio(def: FilmDef): Promise<void> {
       helper.camera = film.camera;
     }
     film.seekTo(t, FPS);
+    if (track) track.currentTime = film.t;
   };
   const toggle = () => {
     if (film.done) seek(0);
     playing = !playing;
     play.textContent = playing ? '❚❚' : '▶';
     if (!playing && sound) audio.intensity = 0;
+    syncTrack();
   };
   const cycleSpeed = (dir: number) => {
     speed = SPEEDS[(SPEEDS.indexOf(speed) + dir + SPEEDS.length) % SPEEDS.length];
     speedBtn.textContent = `${speed}×`;
+    syncTrack();
   };
   const stepBy = (n: number) => {
     if (playing) toggle();
@@ -227,9 +227,37 @@ export async function openStudio(def: FilmDef): Promise<void> {
     if (playing) toggle();
     seek(to.at + 1e-3);
   };
+  // a story short's sound is its mix (`npm run short -- mix`), played in step with the picture
+  const shortId = (def as { short?: unknown }).short ? def.id : null;
+  let track: HTMLAudioElement | null = null;
+  const syncTrack = () => {
+    if (!track) return;
+    track.playbackRate = speed;
+    if (playing && sound) {
+      if (Math.abs(track.currentTime - film.t) > 0.12) track.currentTime = film.t;
+      if (track.paused) void track.play().catch(() => {});
+    } else if (!track.paused) track.pause();
+  };
+  const loadTrack = async () => {
+    if (!shortId || track) return;
+    const url = `/out/shorts/${shortId}/mix.wav`;
+    const head = await fetch(url, { method: 'HEAD' }).catch(() => null);
+    if (!head?.ok || !(head.headers.get('content-type') ?? '').startsWith('audio')) {
+      toast(`No sound yet: npm run short -- all ${shortId}`);
+      return;
+    }
+    track = new Audio(url);
+    track.preload = 'auto';
+  };
   const setSound = (on: boolean) => {
     if (on === sound) return;
     sound = on;
+    if (shortId) {
+      if (on) void loadTrack().then(syncTrack);
+      else syncTrack();
+      syncButtons();
+      return;
+    }
     // the film again with its sound, picked up where it was
     const t = film.t;
     film.dispose(true);
@@ -770,6 +798,7 @@ export async function openStudio(def: FilmDef): Promise<void> {
     last = now;
     if (playing && !film.done && mode !== 'moves' && mode !== 'rig') film.step(dt * speed);
     if (playing && film.done && !recording) toggle();
+    if (track && playing) syncTrack();
     if (mode === 'moves' && poser && !held) poser.update(dt, 0);
     if (mode === 'rig' && rigModel && rigEd.st.playing) {
       rigModel.update(dt, { speed: 0, accel: 0, turn: 0, look: null });

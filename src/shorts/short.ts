@@ -1,0 +1,194 @@
+/**
+ * A story short as a film: `defineShort` takes what a short's file says (its speakers and lines, the voices' word
+ * times, a plan written on a `Director`, its own props and sets) and gives a 9:16 film the Studio, `npm run record`
+ * and `npm run review` play like any other, with the short's own screen (captions, stamps, its tag) over each frame.
+ * Its sound is made apart from the frames (`npm run short`): the voices by Kokoro, the music and effects by the mix.
+ */
+import type * as THREE from 'three';
+import type { FilmDef } from '../engine/define';
+import type { CutSet } from '../engine/set';
+import { placeAt } from '../engine/script';
+import { drawShort } from './captions';
+import { keyAt, keySince, type ShortLine, type ShortPlan, type Speaker, type Voiced } from './director';
+import { makeProp } from './props';
+import { ARMS_HELD, actPose, ballAt, blend, makeChar, walkOver, type Face, type HatKind, type Rig } from './rig';
+import { arenaSet, classroomSet, clubroomSet, playgroundSet } from './sets/school';
+import { AMATH, CHECK, ENGLISH, FIRST, HOMEROOM, LAB, MATH, READING, SCIENCE, SEL, SOCIAL, STUDY_HALL, setSchool, type SCHOOL } from './sets/schoolPlaces';
+import { homeSet, streetSet } from './sets/home';
+import { amusementSet, beachSet, bedroomSet, parkSet, winterSet } from './sets/outings';
+import { courtSet, partySet } from './sets/hoops';
+import { cafeteriaSet, gymSet, hallwaySet } from './sets/hall';
+import { townSet } from './sets/town';
+import { citySet, napSet } from './sets/city';
+import { gameIslandSet } from './sets/gameIsland';
+import { basementSet } from './sets/basement';
+import { ufoInsideSet } from './sets/ufo';
+
+export type SetMaker = (quality: 'low' | 'high', plan: ShortPlan) => CutSet;
+
+/** The sets a short's plan can name (`Director.useSet`), by name. Chess Town if it names none. */
+export const SHORT_SETS: Record<string, SetMaker> = {
+  town: (q, plan) => townSet(q, plan.cues),
+  classroom: (q, plan) => classroomSet(q, plan.cues),
+  clubroom: (q) => clubroomSet(q),
+  arena: (q, plan) => arenaSet(q, plan.cues),
+  firstGrade: (q, plan) => classroomSet(q, plan.cues, 'firstGrade', FIRST),
+  lab: (q, plan) => classroomSet(q, plan.cues, 'code', LAB),
+  playground: (q) => playgroundSet(q),
+  english: (q, plan) => classroomSet(q, plan.cues, 'english', ENGLISH),
+  math: (q, plan) => classroomSet(q, plan.cues, 'fifthMath', MATH),
+  science: (q, plan) => classroomSet(q, plan.cues, 'science', SCIENCE),
+  algebra: (q, plan) => classroomSet(q, plan.cues, 'algebra', AMATH),
+  social: (q, plan) => classroomSet(q, plan.cues, 'social', SOCIAL),
+  checkpoint: (q, plan) => classroomSet(q, plan.cues, 'checkpoint', CHECK),
+  sel: (q, plan) => classroomSet(q, plan.cues, 'sel', SEL),
+  studyHall: (q, plan) => classroomSet(q, plan.cues, 'studyHall', STUDY_HALL),
+  homeroom: (q, plan) => classroomSet(q, plan.cues, 'homeroom', HOMEROOM),
+  reading: (q, plan) => classroomSet(q, plan.cues, 'reading', READING),
+  ixlMath: (q, plan) => classroomSet(q, plan.cues, 'ixlMath', MATH),
+  ixlEla: (q, plan) => classroomSet(q, plan.cues, 'ixlEla', ENGLISH),
+  gym: (q) => gymSet(q),
+  cafeteria: (q) => cafeteriaSet(q),
+  hallway: (q, plan) => hallwaySet(q, plan.cues),
+  home: (q) => homeSet(q),
+  street: (q) => streetSet(q),
+  winter: (q) => winterSet(q),
+  beach: (q) => beachSet(q),
+  park: (q) => parkSet(q),
+  amusement: (q) => amusementSet(q),
+  bedroom: (q) => bedroomSet(q),
+  court: (q) => courtSet(q),
+  party: (q) => partySet(q),
+  partyBright: (q) => partySet(q, true),
+  city: (q) => citySet(q),
+  cityNight: (q) => citySet(q, true),
+  nap: (q) => napSet(q),
+  gameIsland: (q) => gameIslandSet(q),
+  basement: (q, plan) => basementSet(q, plan.cues),
+  ufoInside: (q) => ufoInsideSet(q),
+};
+
+export interface ShortDef {
+  id: string;
+  title: string;
+  /** The voices: a speaker's Kokoro voice, pitch, speed, the name on their captions and its color. */
+  speakers: Record<string, Speaker>;
+  /** What is said, in order; `say` is what the voice reads where the caption's spelling reads wrong aloud. */
+  lines: ShortLine[];
+  /** When each word is heard (`films/voiced/<id>.json`, written by `npm run short -- voice <id>`); estimated where missing. */
+  voiced?: Voiced;
+  /** The plan, written on a `Director` from the voices' times. */
+  plan(voiced: Voiced): ShortPlan;
+  /** Names on the school's signs (its name, its club's, its team's, an assembly's banner). */
+  school?: Partial<typeof SCHOOL>;
+  /** Its own props (`prop:<name>` in `Director.actor`): signs with its words, a news board, anything. */
+  props?: Record<string, () => THREE.Object3D>;
+  /** Its own sets beside the built-in ones (`SHORT_SETS`), by the name its plan uses. */
+  sets?: Record<string, SetMaker>;
+  /** Moves its own pieces each step (a machine's lamps, a door): story time, the props by actor id, and the plan (its cues: `levelAt(plan.cues.x, t)`). */
+  animate?(t: number, dt: number, prop: (actor: string) => THREE.Object3D | null, plan: ShortPlan): void;
+  /** The moment its thumbnail shows. */
+  poster?: number;
+}
+
+/** A short as a film, carrying what `npm run short` reads: its speakers, lines and plan. */
+export type ShortFilm = FilmDef & { short: ShortDef & { planned: ShortPlan } };
+
+export function isShort(f: FilmDef): f is ShortFilm {
+  return !!(f as Partial<ShortFilm>).short;
+}
+
+/** Acts that glide or fly: no walk laid over them. */
+const NO_STEPS = new Set(['sitChill', 'sitRaise', 'sitCough', 'sitPoint', 'pushup', 'flip', 'kneeSlide', 'stuck', 'cling', 'dive', 'faceplant', 'wallRun', 'tie', 'zoom', 'slide', 'tumble', 'hop', 'legsUp', 'spin', 'dunk', 'fall', 'sit', 'sitThink', 'sitTalk', 'slam', 'sitShock', 'scribble', 'sleepWrite', 'paperUp', 'sitStill', 'sitSweat', 'sitClap', 'sitNod', 'read', 'type', 'sitSix', 'sitLook', 'shrink', 'chute', 'ride', 'skate', 'hang', 'sitLaugh', 'gaming', 'lie', 'restless', 'rideUp']);
+/** Seconds one act blends into the next. */
+const BLEND = 0.2;
+
+/** The people's acts, faces, hats and mouths at `t`, from the plan's tracks. */
+function animatePeople(plan: ShortPlan, t: number, dt: number, prop: (id: string) => THREE.Object3D | null, last: Map<string, { x: number; z: number }>): void {
+  for (const def of plan.script.actors) {
+    const root = prop(def.id);
+    const rig = root?.userData.rig as Rig | undefined;
+    // a prop that turns as it moves (a loose ball)
+    (root?.userData.spin as ((t: number) => void) | undefined)?.(t);
+    if (!rig) continue;
+    const p = placeAt(def.path, t);
+    const prev = last.get(def.id) ?? p;
+    const moved = Math.hypot(p.x - prev.x, p.z - prev.z);
+    last.set(def.id, { x: p.x, z: p.z });
+    const speed = dt > 0 ? moved / dt : 0;
+    const scale = def.scale ?? 1;
+    rig.phase += (moved / (1.3 * scale)) * Math.PI;
+    const a = keySince(plan.acts[def.id], t);
+    const act = a?.v ?? 'idle';
+    let pose = actPose(act, a?.since ?? t, t);
+    if (a?.prev && a.since < BLEND) {
+      const k = a.since / BLEND;
+      pose = blend(actPose(a.prev, a.prevSince, t), pose, k * k * (3 - 2 * k));
+    }
+    const walking = p.y > 0.03 || NO_STEPS.has(act) ? 0 : Math.min(1, speed / (1.4 * scale));
+    rig.apply(walkOver(pose, rig.phase, walking, !ARMS_HELD.has(act)));
+    rig.setBall(ballAt(act, a?.since ?? t), t);
+    rig.setGear(act, t);
+    // the mouth flaps through each word it says; a blink every few seconds
+    const words = plan.talk[def.id];
+    let open = false;
+    if (words) {
+      for (const w of words) {
+        if (t >= w.t && t <= w.e + 0.02) {
+          open = Math.floor((t - w.t) / 0.085) % 2 === 0;
+          break;
+        }
+      }
+    }
+    const seed = def.id.length * 0.73 + def.id.charCodeAt(0) * 0.05;
+    const blink = (t + seed) % 3.4 < 0.12;
+    rig.setFace(keyAt(plan.faces[def.id], t, 'happy') as Face, open, blink);
+    rig.setHat(keyAt(plan.hats[def.id], t, rig.look.hat) as HatKind);
+  }
+}
+
+export function defineShort(s: ShortDef): ShortFilm {
+  const planned = s.plan(s.voiced ?? {});
+  return {
+    id: s.id,
+    title: s.title,
+    aspect: '9:16',
+    letterbox: false,
+    // every actor is built from its look (`build().props`), so none is cast from the film's cast
+    cast: {},
+    script: planned.script,
+    poster: s.poster,
+    short: { ...s, planned },
+    build(quality) {
+      setSchool(s.school);
+      const sets: Record<string, CutSet> = {};
+      for (const name of planned.sets) {
+        const make = s.sets?.[name] ?? SHORT_SETS[name];
+        if (!make) throw new Error(`short ${s.id}: no set '${name}' (have ${[...Object.keys(SHORT_SETS), ...Object.keys(s.sets ?? {})].join(', ')})`);
+        sets[name] = make(quality, planned);
+      }
+      // people by their look; `prop:<name>` a prop, the short's own first
+      const props = Object.fromEntries(
+        Object.entries(planned.looks).map(([actor, spec]) => {
+          const look = spec.look;
+          if (typeof look === 'string' && look.startsWith('prop:')) {
+            const name = look.slice(5);
+            return [actor, () => s.props?.[name]?.() ?? makeProp(name)];
+          }
+          return [actor, () => makeChar(look)];
+        }),
+      );
+      const last = new Map<string, { x: number; z: number }>();
+      return {
+        sets,
+        props,
+        score: null,
+        animate: (t, dt, prop) => {
+          animatePeople(planned, t, dt, prop, last);
+          s.animate?.(t, dt, prop, planned);
+        },
+        overlay: (ctx, w, h, t) => drawShort(planned, ctx, w, h, t),
+      };
+    },
+  };
+}

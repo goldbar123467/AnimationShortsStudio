@@ -16,21 +16,13 @@ import { frameSize, type FilmDef } from '../engine/define';
 import { shotAt } from '../engine/script';
 import { FILMS, filmById } from '../films';
 import { burnIn } from './burn';
+import { fontsReady } from './fonts';
 
 export const params = new URLSearchParams(location.search);
 
-/** Wait for the caption font, so the first frame's text is in it. */
-async function fonts(): Promise<void> {
-  try {
-    await Promise.all([document.fonts.load("20px 'Pixelify Sans'"), document.fonts.load("600 20px 'Pixelify Sans'")]);
-  } catch {
-    /* a system font then */
-  }
-}
-
 /** One frame of a film at `t`: stepped there at 30 frames a second, drawn with its overlay. */
 async function still(def: FilmDef): Promise<void> {
-  await fonts();
+  await fontsReady();
   const scale = Number(params.get('scale')) || 1;
   const [w, h] = frameSize(def.aspect ?? '16:9', scale);
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });

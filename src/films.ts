@@ -1,10 +1,11 @@
 /**
- * Every film in `films/`: each `.ts` file there that default-exports `defineFilm(...)`. Drop a file in and it shows
- * up in the Studio; Vite reloads the Studio when one changes.
+ * Every film in `films/` and `films/private/` (git ignores the second): each `.ts` file there that default-exports
+ * `defineFilm(...)` or `defineShort(...)`. Drop a file in and it shows up in the Studio; Vite reloads the Studio
+ * when one changes.
  */
 import type { FilmDef } from './engine/define';
 
-const mods = import.meta.glob<{ default?: FilmDef }>('../films/*.ts', { eager: true });
+const mods = import.meta.glob<{ default?: FilmDef }>(['../films/*.ts', '../films/private/*.ts'], { eager: true });
 
 export const FILMS: FilmDef[] = Object.entries(mods)
   .map(([path, m]) => {

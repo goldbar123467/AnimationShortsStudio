@@ -1,0 +1,386 @@
+import { levelAt, type Caption, type ShortPlan, type Stamp } from './director';
+
+/**
+ * A story short's screen over the picture, drawn into each frame (the player's `FilmParts.overlay`): its tag at the
+ * top (a channel's name, if it has one), the opening title, stamps (big words popping in), the captions (a few words at a time
+ * in heavy outlined type, the word being said lit, a speaker's name tag over theirs) and the closing card.
+ */
+
+const FONT = 'Inter, "DejaVu Sans", sans-serif';
+const LIT = '#ffe14a';
+const NAVY = '#0b1430';
+const ORANGE = '#ff6c0e';
+
+const clamp = (k: number) => Math.max(0, Math.min(1, k));
+/** A pop: overshoots a little and settles, over `d` s. */
+function pop(u: number, d = 0.16): number {
+  const k = clamp(u / d);
+  return 1 + Math.sin(k * Math.PI) * 0.18 * (1 - k) + (1 - k) * -0.25;
+}
+
+function outlined(g: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, fill: string, stroke = '#000000'): void {
+  g.lineWidth = size * 0.2;
+  g.lineJoin = 'round';
+  g.strokeStyle = stroke;
+  g.shadowColor = 'rgba(0,0,0,0.45)';
+  g.shadowBlur = size * 0.14;
+  g.shadowOffsetY = size * 0.06;
+  g.strokeText(text, x, y);
+  g.shadowColor = 'transparent';
+  g.fillStyle = fill;
+  g.fillText(text, x, y);
+}
+
+function tag(g: CanvasRenderingContext2D, w: number, h: number, text: string) {
+  const px = Math.round(w * 0.028);
+  g.font = `900 ${px}px ${FONT}`;
+  const tw = g.measureText(text).width;
+  const bw = tw + px * 1.6;
+  const bh = px * 1.9;
+  const x = (w - bw) / 2;
+  const y = h * 0.035;
+  g.fillStyle = 'rgba(11, 20, 48, 0.72)';
+  g.beginPath();
+  g.roundRect(x, y, bw, bh, bh / 2);
+  g.fill();
+  g.strokeStyle = 'rgba(255, 108, 14, 0.9)';
+  g.lineWidth = px * 0.14;
+  g.stroke();
+  g.fillStyle = '#ffffff';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(text, w / 2, y + bh / 2 + px * 0.06);
+}
+
+/** The caption on screen at `t`: the last to start, held until the next or a moment past its last word. */
+function captionAt(caps: Caption[], t: number): Caption | null {
+  let cur: Caption | null = null;
+  let next: Caption | null = null;
+  for (const c of caps) {
+    if (c.at <= t) cur = c;
+    else {
+      next = c;
+      break;
+    }
+  }
+  if (!cur) return null;
+  const until = Math.min(next ? next.at : Infinity, cur.end + 0.45);
+  return t < until ? cur : null;
+}
+
+function drawCaption(g: CanvasRenderingContext2D, c: Caption, w: number, h: number, t: number) {
+  const size = Math.round(w * 0.088);
+  g.font = `900 ${size}px ${FONT}`;
+  g.textBaseline = 'alphabetic';
+  g.textAlign = 'left';
+  const words = c.words.map((x) => ({ ...x, text: x.w.toUpperCase() }));
+  const space = size * 0.28;
+  const max = w * 0.88;
+  // wrap into rows
+  const rows: (typeof words)[] = [[]];
+  let rw = 0;
+  for (const x of words) {
+    const ww = g.measureText(x.text).width;
+    if (rows[rows.length - 1].length && rw + space + ww > max) {
+      rows.push([]);
+      rw = 0;
+    }
+    rows[rows.length - 1].push(x);
+    rw += (rw ? space : 0) + ww;
+  }
+  const lineH = size * 1.08;
+  const baseY = h * 0.69 - ((rows.length - 1) * lineH) / 2;
+  const k = pop(t - c.at, 0.12);
+  g.save();
+  g.translate(w / 2, baseY);
+  g.scale(k, k);
+  let lit = -1;
+  words.forEach((x, i) => {
+    if (x.t <= t) lit = i;
+  });
+  let idx = 0;
+  rows.forEach((row, ri) => {
+    const widths = row.map((x) => g.measureText(x.text).width);
+    const total = widths.reduce((a, b) => a + b, 0) + space * (row.length - 1);
+    let x = -total / 2;
+    row.forEach((wd, wi) => {
+      const on = idx === lit;
+      outlined(g, wd.text, x, ri * lineH, size, on ? LIT : '#ffffff');
+      x += widths[wi] + space;
+      idx++;
+    });
+  });
+  g.restore();
+  // the speaker's name tag over the caption
+  if (c.who) {
+    const px = Math.round(w * 0.04);
+    g.font = `900 ${px}px ${FONT}`;
+    const tw = g.measureText(c.who.toUpperCase()).width;
+    const bw = tw + px * 1.4;
+    const bh = px * 1.6;
+    const x = (w - bw) / 2;
+    const y = baseY - size * 1.25 - bh;
+    g.fillStyle = c.color;
+    g.strokeStyle = '#000000';
+    g.lineWidth = px * 0.16;
+    g.beginPath();
+    g.roundRect(x, y, bw, bh, px * 0.4);
+    g.fill();
+    g.stroke();
+    g.fillStyle = NAVY;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(c.who.toUpperCase(), w / 2, y + bh / 2 + px * 0.06);
+  }
+}
+
+function drawStamp(g: CanvasRenderingContext2D, s: Stamp, w: number, h: number, t: number) {
+  const u = t - s.at;
+  if (u < 0 || u > s.dur) return;
+  const size = Math.round(w * (s.size ?? 0.15));
+  const out = clamp((s.dur - u) / 0.18);
+  const k = pop(u, 0.18);
+  const shake = Math.max(0, 1 - u / 0.35) * size * 0.05;
+  g.save();
+  g.globalAlpha = out;
+  g.translate(w / 2 + Math.sin(u * 70) * shake, h * (s.y ?? 0.3) + Math.cos(u * 63) * shake);
+  g.rotate(-0.07);
+  g.scale(k, k);
+  g.font = `900 ${size}px ${FONT}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  outlined(g, s.text, 0, 0, size, s.color ?? LIT);
+  g.restore();
+}
+
+function drawTitle(g: CanvasRenderingContext2D, plan: ShortPlan, w: number, h: number, t: number) {
+  const ti = plan.opening;
+  if (!ti) return;
+  const u = t - ti.at;
+  if (u < 0 || u > ti.dur) return;
+  const size = Math.round(w * 0.13);
+  const out = clamp((ti.dur - u) / 0.25);
+  g.save();
+  g.globalAlpha = out;
+  g.font = `900 ${size}px ${FONT}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  const lines = ti.text.split('\n');
+  lines.forEach((line, i) => {
+    const k = pop(u - i * 0.25, 0.2);
+    if (u - i * 0.25 < 0) return;
+    // a long line shrinks to fit 90% of the frame's width
+    const fit = Math.min(size, Math.floor((size * w * 0.9) / Math.max(1, g.measureText(line).width)));
+    g.font = `900 ${fit}px ${FONT}`;
+    g.save();
+    g.translate(w / 2, h * 0.25 + i * size * 1.05);
+    g.rotate(-0.05 + Math.sin(t * 3 + i) * 0.015);
+    g.scale(k, k);
+    outlined(g, line, 0, 0, fit, i === 0 ? '#ffffff' : LIT);
+    g.restore();
+  });
+  g.restore();
+}
+
+/** A pawn's outline, the campaign's mark, `s` tall with its base at (x, y). */
+function pawnShape(g: CanvasRenderingContext2D, x: number, y: number, s: number, fill: string) {
+  g.fillStyle = fill;
+  g.strokeStyle = '#000000';
+  g.lineWidth = s * 0.05;
+  g.beginPath();
+  g.moveTo(x - s * 0.38, y);
+  g.lineTo(x + s * 0.38, y);
+  g.quadraticCurveTo(x + s * 0.4, y - s * 0.16, x + s * 0.22, y - s * 0.2);
+  g.quadraticCurveTo(x + s * 0.14, y - s * 0.45, x + s * 0.12, y - s * 0.58);
+  g.lineTo(x + s * 0.22, y - s * 0.6);
+  g.quadraticCurveTo(x + s * 0.22, y - s * 0.66, x + s * 0.12, y - s * 0.68);
+  g.arc(x, y - s * 0.8, s * 0.17, Math.PI * 0.32, Math.PI * 0.68, true);
+  g.quadraticCurveTo(x - s * 0.22, y - s * 0.66, x - s * 0.22, y - s * 0.6);
+  g.lineTo(x - s * 0.12, y - s * 0.58);
+  g.quadraticCurveTo(x - s * 0.14, y - s * 0.45, x - s * 0.22, y - s * 0.2);
+  g.quadraticCurveTo(x - s * 0.4, y - s * 0.16, x - s * 0.38, y);
+  g.closePath();
+  g.fill();
+  g.stroke();
+}
+
+function drawCard(g: CanvasRenderingContext2D, plan: ShortPlan, w: number, h: number, t: number) {
+  const c = plan.card;
+  if (!c || t < c.at) return;
+  const u = t - c.at;
+  const k = clamp(u / 0.45);
+  g.save();
+  g.globalAlpha = k * 0.92;
+  const grad = g.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, '#0b1430');
+  grad.addColorStop(0.55, '#13245c');
+  grad.addColorStop(1, '#0b1430');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, w, h);
+  g.globalAlpha = k;
+  // a soft orange glow behind the mark
+  const glow = g.createRadialGradient(w / 2, h * 0.3, 0, w / 2, h * 0.3, w * 0.5);
+  glow.addColorStop(0, 'rgba(255,108,14,0.45)');
+  glow.addColorStop(1, 'rgba(255,108,14,0)');
+  g.fillStyle = glow;
+  g.fillRect(0, 0, w, h);
+  // the rank track (`ladder`): 8 steps, the pawn climbing to the top; the words move up without it
+  const ladder = !!c.ladder;
+  const steps = ladder ? 8 : 0;
+  const top = h * 0.12;
+  const bottom = h * 0.44;
+  const climb = clamp((u - 0.3) / 1.6);
+  for (let i = 0; i < steps; i++) {
+    const y = bottom - (i / (steps - 1)) * (bottom - top);
+    const done = i / (steps - 1) <= climb + 1e-6;
+    g.fillStyle = done ? ORANGE : 'rgba(255,255,255,0.18)';
+    g.beginPath();
+    g.roundRect(w * 0.3, y - h * 0.012, w * 0.4, h * 0.024, h * 0.012);
+    g.fill();
+    g.font = `900 ${Math.round(w * 0.032)}px ${FONT}`;
+    g.textAlign = 'right';
+    g.textBaseline = 'middle';
+    g.fillStyle = done ? '#ffffff' : 'rgba(255,255,255,0.5)';
+    g.fillText(String(i + 1), w * 0.27, y);
+  }
+  const py = bottom - climb * (bottom - top);
+  if (ladder) pawnShape(g, w / 2, py - h * 0.016, w * 0.16, '#fbf8ef');
+  const wordsY = ladder ? 0.55 : 0.38;
+  // the words
+  const size = Math.round(w * 0.1);
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = `900 ${size}px ${FONT}`;
+  const tk = pop(u - 0.2, 0.2);
+  c.title.split('\n').forEach((line, i) => {
+    g.save();
+    g.translate(w / 2, h * wordsY + i * size * 1.05);
+    g.scale(tk, tk);
+    outlined(g, line, 0, 0, size, i === 0 ? '#ffffff' : LIT);
+    g.restore();
+  });
+  const sub = Math.round(w * 0.05);
+  g.font = `800 ${sub}px ${FONT}`;
+  g.fillStyle = '#dce4f6';
+  g.fillText(c.sub, w / 2, h * wordsY + size * (c.title.split('\n').length + 0.3));
+  // the way there, as a button
+  if (!c.foot) {
+    g.restore();
+    return;
+  }
+  const fpx = Math.round(w * 0.042);
+  g.font = `900 ${fpx}px ${FONT}`;
+  const fw = g.measureText(c.foot).width + fpx * 2;
+  const fh = fpx * 2.2;
+  const fy = h * 0.82;
+  g.fillStyle = ORANGE;
+  g.beginPath();
+  g.roundRect((w - fw) / 2, fy, fw, fh, fh / 2);
+  g.fill();
+  g.fillStyle = '#ffffff';
+  g.fillText(c.foot, w / 2, fy + fh / 2 + fpx * 0.05);
+  g.restore();
+}
+
+/** A boss's health bar under the tag: its name, BOSS, and a red bar that drains as it loses. */
+function drawBoss(g: CanvasRenderingContext2D, plan: ShortPlan, w: number, h: number, t: number) {
+  const b = plan.boss;
+  if (!b || t < b.from || t > b.until) return;
+  const k = clamp(Math.min((t - b.from) / 0.3, (b.until - t) / 0.3));
+  const hp = clamp(levelAt(plan.cues.bossHp, t, 0.35));
+  const bw = w * 0.82;
+  const bh = h * 0.026;
+  const x = (w - bw) / 2;
+  const y = h * 0.115;
+  g.save();
+  g.globalAlpha = k;
+  const px = Math.round(w * 0.042);
+  g.font = `900 ${px}px ${FONT}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'bottom';
+  outlined(g, b.name, w / 2, y - px * 0.25, px, '#ffffff');
+  g.fillStyle = 'rgba(10, 10, 16, 0.85)';
+  g.fillRect(x - 4, y - 4, bw + 8, bh + 8);
+  g.fillStyle = '#4a0d12';
+  g.fillRect(x, y, bw, bh);
+  const fill = g.createLinearGradient(0, y, 0, y + bh);
+  fill.addColorStop(0, '#ff5a5a');
+  fill.addColorStop(1, '#c4161c');
+  g.fillStyle = fill;
+  g.fillRect(x, y, bw * hp, bh);
+  g.strokeStyle = '#ffffff';
+  g.lineWidth = 3;
+  g.strokeRect(x - 4, y - 4, bw + 8, bh + 8);
+  g.font = `900 ${Math.round(px * 0.72)}px ${FONT}`;
+  g.textBaseline = 'middle';
+  g.fillStyle = '#ffffff';
+  g.fillText(`${Math.round(hp * 100)} / 100`, w / 2, y + bh / 2 + 1);
+  g.restore();
+}
+
+/** Everything over the picture at `t`. */
+/**
+ * An old film over the picture already drawn: its colour taken out (the composite's `saturation` with a grey), a
+ * warm tint, a dark edge, a flicker, dust and scratches that change every frame (from `t`, so a seek draws the same).
+ */
+function drawOldFilm(g: CanvasRenderingContext2D, w: number, h: number, t: number, a: number): void {
+  g.save();
+  g.globalAlpha = a;
+  g.globalCompositeOperation = 'saturation';
+  g.fillStyle = '#808080';
+  g.fillRect(0, 0, w, h);
+  g.globalCompositeOperation = 'multiply';
+  g.fillStyle = 'rgb(255, 240, 214)';
+  g.fillRect(0, 0, w, h);
+  g.globalCompositeOperation = 'source-over';
+  const edge = g.createRadialGradient(w / 2, h / 2, h * 0.25, w / 2, h / 2, h * 0.72);
+  edge.addColorStop(0, 'rgba(0,0,0,0)');
+  edge.addColorStop(1, 'rgba(0,0,0,0.7)');
+  g.fillStyle = edge;
+  g.fillRect(0, 0, w, h);
+  const frame = Math.floor(t * 24);
+  const rnd = (k: number) => {
+    const x = Math.sin(frame * 12.9898 + k * 78.233) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  g.fillStyle = `rgba(255,248,230,${0.05 + 0.06 * rnd(1)})`;
+  g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 14; i++) {
+    g.fillStyle = rnd(i + 10) > 0.5 ? 'rgba(20,16,10,0.55)' : 'rgba(255,250,235,0.5)';
+    const r = 1 + rnd(i + 40) * 3.5;
+    g.beginPath();
+    g.arc(rnd(i + 20) * w, rnd(i + 30) * h, r * (w / 720), 0, Math.PI * 2);
+    g.fill();
+  }
+  if (rnd(99) > 0.55) {
+    g.strokeStyle = 'rgba(255,250,235,0.35)';
+    g.lineWidth = 1.5 * (w / 720);
+    const x = rnd(98) * w;
+    g.beginPath();
+    g.moveTo(x, 0);
+    g.lineTo(x + (rnd(97) - 0.5) * 20, h);
+    g.stroke();
+  }
+  g.restore();
+}
+
+export function drawShort(plan: ShortPlan, g: CanvasRenderingContext2D, w: number, h: number, t: number): void {
+  // a flashback's old film goes under the words (they stay in colour), easing in and out over a fifth of a second
+  for (const r of plan.grades ?? []) {
+    const a = Math.min(1, (t - r.from) / 0.2, (r.until - t) / 0.2);
+    if (a > 0) drawOldFilm(g, w, h, t, a);
+  }
+  g.save();
+  drawTitle(g, plan, w, h, t);
+  drawBoss(g, plan, w, h, t);
+  for (const s of plan.stamps) drawStamp(g, s, w, h, t);
+  const carded = plan.card && t >= plan.card.at;
+  if (!carded) {
+    const c = captionAt(plan.captions, t);
+    if (c) drawCaption(g, c, w, h, t);
+  }
+  // the card says what its narration says: no captions over it
+  drawCard(g, plan, w, h, t);
+  if (plan.tag) tag(g, w, h, plan.tag);
+  g.restore();
+}

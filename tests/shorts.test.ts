@@ -1,0 +1,113 @@
+// Story shorts: each one's lines are voiced by a speaker with a voice, its tracks are in time order and inside its
+// length, it asks the mixer (scripts/shorts/mix.py) only for sounds and music the mixer makes, and its people use
+// acts, faces and looks that exist. The director's captions and estimates are checked on their own.
+
+import { readFileSync } from 'node:fs';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { chunk, estimate, square } from '../src/shorts/director';
+import { ACTS, FACES, LOOKS } from '../src/shorts/rig';
+import { PROP_NAMES } from '../src/shorts/props';
+import { isShort, type ShortFilm } from '../src/shorts/short';
+import { loadFilms } from '../scripts/lib/films';
+
+const mix = readFileSync('scripts/shorts/mix.py', 'utf8');
+const sfxNames = new Set([...(/SFX = \{([^}]*)\}/.exec(mix)?.[1] ?? '').matchAll(/"(\w+)"/g)].map((m) => m[1]));
+const tracks = new Set([...(/TRACKS = \{([^}]*)\}/.exec(mix)?.[1] ?? '').matchAll(/"(\w+)"/g)].map((m) => m[1]));
+const VOICES = ['af_alloy', 'af_aoede', 'af_bella', 'af_heart', 'af_jessica', 'af_kore', 'af_nicole', 'af_nova', 'af_river', 'af_sarah', 'af_sky', 'am_adam', 'am_echo', 'am_eric', 'am_fenrir', 'am_liam', 'am_michael', 'am_onyx', 'am_puck', 'am_santa', 'bf_alice', 'bf_emma', 'bf_isabella', 'bf_lily', 'bm_daniel', 'bm_fable', 'bm_george', 'bm_lewis'];
+
+let shorts: ShortFilm[] = [];
+beforeAll(async () => {
+  shorts = (await loadFilms()).filter(isShort) as ShortFilm[];
+});
+
+describe('story shorts', () => {
+  it('finds the example short', () => {
+    expect(shorts.some((s) => s.id === 'homework-machine')).toBe(true);
+  });
+
+  it('voices every line with a speaker who has a Kokoro voice', () => {
+    for (const s of shorts)
+      for (const l of s.short.lines) {
+        const sp = s.short.speakers[l.who];
+        expect(sp, `${s.id} ${l.id}`).toBeDefined();
+        expect(VOICES, `${s.id} ${l.id}`).toContain(sp.voice);
+      }
+  });
+
+  it('keeps its tracks in time order and inside its length', () => {
+    const sorted = (xs: number[]) => xs.every((x, i) => i === 0 || x >= xs[i - 1]);
+    for (const s of shorts) {
+      const p = s.short.planned;
+      expect(p.script.shots[0].at, s.id).toBe(0);
+      expect(sorted(p.script.shots.map((x) => x.at)), s.id).toBe(true);
+      expect(sorted(p.voices.map((v) => v.at)), s.id).toBe(true);
+      expect(sorted(p.captions.map((c) => c.at)), s.id).toBe(true);
+      const last = p.voices.at(-1)!;
+      expect(last.at + last.dur, s.id).toBeLessThanOrEqual(p.dur);
+      for (const a of p.script.actors) expect(sorted(a.path.map((k) => k.t)), `${s.id} ${a.id}`).toBe(true);
+    }
+  });
+
+  it('asks the mixer only for sounds and music it makes', () => {
+    expect(sfxNames.size).toBeGreaterThan(40);
+    expect(tracks.size).toBeGreaterThan(10);
+    for (const s of shorts) {
+      for (const c of s.short.planned.sounds) expect(sfxNames.has(c.name), `${s.id}: sound ${c.name}`).toBe(true);
+      for (const c of s.short.planned.music) expect(c.track === 'none' || tracks.has(c.track), `${s.id}: music ${c.track}`).toBe(true);
+    }
+  });
+
+  it('uses acts, faces, looks and props that exist', () => {
+    for (const s of shorts) {
+      const p = s.short.planned;
+      for (const keys of Object.values(p.acts)) for (const k of keys) expect(ACTS[k.v], `${s.id}: act ${k.v}`).toBeDefined();
+      for (const keys of Object.values(p.faces)) for (const k of keys) expect(FACES, `${s.id}: face ${k.v}`).toContain(k.v);
+      for (const [id, spec] of Object.entries(p.looks)) {
+        if (typeof spec.look !== 'string') continue;
+        if (spec.look.startsWith('prop:')) expect(PROP_NAMES.includes(spec.look.slice(5)) || !!s.short.props?.[spec.look.slice(5)], `${s.id}: ${id} ${spec.look}`).toBe(true);
+        else expect(LOOKS[spec.look], `${s.id}: ${id} look ${spec.look}`).toBeDefined();
+      }
+    }
+  });
+});
+
+describe('the director', () => {
+  it('breaks captions after punctuation and at three words or 17 letters', () => {
+    const v = estimate('In this school, nobody is allowed to be cringe except me.');
+    const c = chunk(v.words).map((ws) => ws.map((w) => w.w).join(' '));
+    expect(c[0]).toBe('In this school,');
+    for (const line of c) {
+      expect(line.split(' ').length).toBeLessThanOrEqual(3);
+      expect(line.length).toBeLessThanOrEqual(18);
+    }
+  });
+
+  it('estimates a line before it is voiced, words in order', () => {
+    const v = estimate('Ten worksheets. Ten seconds.');
+    expect(v.words).toHaveLength(4);
+    for (let i = 1; i < v.words.length; i++) expect(v.words[i].t).toBeGreaterThanOrEqual(v.words[i - 1].e);
+    expect(v.dur).toBeGreaterThan(v.words.at(-1)!.e);
+  });
+
+  it('places a board square by its name', () => {
+    expect(square('a1')).toEqual({ x: -10.5, z: 10.5 });
+    expect(square('h8')).toEqual({ x: 10.5, z: -10.5 });
+  });
+});
+
+describe('the shorts’ pieces', () => {
+  it('builds every look, prop and set', async () => {
+    await import('./shims');
+    const { makeChar, LOOKS: L } = await import('../src/shorts/rig');
+    const { makeProp, PROP_NAMES: P } = await import('../src/shorts/props');
+    const { SHORT_SETS } = await import('../src/shorts/short');
+    for (const id of Object.keys(L)) expect(makeChar(id).userData.rig, id).toBeDefined();
+    for (const name of P) expect(makeProp(name).children.length, name).toBeGreaterThan(0);
+    const plan = shorts[0].short.planned;
+    for (const [name, make] of Object.entries(SHORT_SETS)) {
+      const set = make('low', plan);
+      expect(Number.isFinite(set.heightAt(0, 0)), name).toBe(true);
+      set.dispose();
+    }
+  });
+});

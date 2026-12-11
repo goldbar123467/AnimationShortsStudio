@@ -53,6 +53,11 @@ export interface FilmParts {
   score?: MusicSpec | null;
   /** Moves the film's own pieces each step (a gate's doors, a banner): story time, and the props by actor id. */
   animate?(t: number, dt: number, prop: (actor: string) => THREE.Object3D | null): void;
+  /**
+   * Its own screen over each frame in place of the letterbox, the title and the line's box (a story short's
+   * captions, stamps and tag: `src/shorts/captions.ts`); the fades still fall over it.
+   */
+  overlay?(ctx: CanvasRenderingContext2D, w: number, h: number, t: number): void;
 }
 
 /** A film's look over its sets' light: a color grade on every frame, and grain. */

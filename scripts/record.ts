@@ -34,7 +34,10 @@ const to = Number(arg('to', '9999'));
 const soundOnly = process.argv.includes('--sound-only');
 const resume = Number(arg('resume', '0'));
 const burn = process.argv.includes('--burn');
-const withAudio = !process.argv.includes('--no-audio') && from === 0 && to >= 9999;
+// a story short's sound is its own (voices, music, effects): `npm run short -- mix` lays it under these frames
+const isShortFilm = !!(await loadFilm(film).catch(() => null) as { short?: unknown } | null)?.short;
+if (isShortFilm && !process.argv.includes('--no-audio')) console.log(`${film} is a story short: frames only here; npm run short -- all ${film} makes its sound`);
+const withAudio = !process.argv.includes('--no-audio') && !isShortFilm && from === 0 && to >= 9999;
 
 const S = 'window.__studio';
 

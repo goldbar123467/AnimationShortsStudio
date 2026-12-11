@@ -1,8 +1,9 @@
 /**
- * Start a film: `npm run new -- my-film [--short]` writes films/my-film.ts from a template with two people, a set,
- * a few shots and lines, ready to open in the Studio (`--short` makes it a vertical 9:16 Short).
+ * Start a film: `npm run new -- my-film [--short | --story]` writes films/my-film.ts from a template with two people, a
+ * set, a few shots and lines, ready to open in the Studio. `--short` makes it a vertical 9:16 film; `--story` a story
+ * short (voiced, captioned: docs/story-shorts.md) and its empty films/voiced/my-film.json (`npm run short -- new`).
  */
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 
 const id = process.argv[2];
 if (!id || !/^[a-z0-9][a-z0-9-]*$/.test(id)) {
@@ -15,6 +16,7 @@ if (existsSync(file)) {
   process.exit(1);
 }
 const short = process.argv.includes('--short');
+const story = process.argv.includes('--story');
 const title = id.replace(/(^|-)([a-z])/g, (_, d: string, c: string) => `${d ? ' ' : ''}${c.toUpperCase()}`);
 const src = `/**
  * ${title}. Open it in the Studio (npm run dev, then pick it), render it with npm run record -- --film ${id}.
@@ -95,5 +97,75 @@ export default defineFilm({
   },
 });
 `;
-writeFileSync(file, src);
-console.log(`${file} · open it in the Studio: npm run dev, then ${title}`);
+const storySrc = `/**
+ * ${title}: a story short. Voice it (npm run short -- voice ${id}), look at it (npm run dev, or
+ * npm run review -- stills ${id} --at 1,3,5), make it (npm run short -- all ${id}). The format: docs/story-shorts.md.
+ */
+import { Director, type ShortLine, type Speaker, type Voiced } from '../src/shorts/director';
+import { defineShort } from '../src/shorts/short';
+import { easel } from '../src/shorts/props';
+import { CLASS } from '../src/shorts/sets/schoolPlaces';
+import voiced from './voiced/${id}.json';
+
+const SPEAKERS: Record<string, Speaker> = {
+  narr: { name: '', voice: 'af_bella', lang: 'en-us', pitch: 3, color: '#ffffff' },
+  sam: { name: 'Sam', voice: 'am_puck', lang: 'en-us', pitch: 4, color: '#7fd0ff' },
+  teacher: { name: 'Teacher', voice: 'af_sarah', lang: 'en-us', speed: 0.95, color: '#ff9ac8' },
+};
+
+const LINES: ShortLine[] = [
+  { id: 'N01', who: 'narr', text: 'In this school, nobody runs in class.' },
+  { id: 'S01', who: 'sam', text: 'Except me.' },
+  { id: 'T01', who: 'teacher', text: 'SAM!', say: 'Sam!' },
+];
+
+const N = Math.PI;
+const S = 0;
+
+function plan(v: Voiced) {
+  // the last argument: whose mouth moves for which speaker (the narrator has none)
+  const d = new Director('${id}', '${title}', SPEAKERS, LINES, v, { sam: 'sam', teacher: 'teacher' });
+  const X = CLASS;
+  // the classroom stands at CLASS: walls 6 m off each side, the board 5 m in front (−z)
+  d.useSet('classroom');
+  d.music('bouncy', 0);
+  d.actor('sam', 'kid4', X.x - 3, X.z + 1.5, N / 2);
+  d.actor('teacher', 'teacher', X.x + 1.2, X.z - 2.8, S);
+  d.actor('rule', 'prop:rule', X.x - 2.4, X.z - 3.6, 0.3);
+
+  const rule = d.say('N01', { at: 0.4 });
+  d.stamp('NO RUNNING', rule.word('runs'), 1.2, { y: 0.2, size: 0.14, color: '#ff6a5a' });
+  d.shot('A1 the rule', [d.from(0, [X.x - 1.2, 1.5, X.z - 0.6], [X.x - 2.4, 1.4, X.z - 3.6], 50, 0.05)]);
+
+  const me = d.say('S01');
+  d.act('sam', 'sprint', me.at).mood('sam', 'laugh', me.at);
+  d.walk('sam', X.x + 3, X.z + 1.5, 1.4, { at: me.at, e: 'linear' });
+  d.sfx('whoosh', me.at, 0.6);
+  d.shot('A2 Sam runs', [d.from(me.at, [X.x, 1.4, X.z + 4.4], [X.x, 1.0, X.z + 1.5], 56, 0.1)]);
+
+  const stop = d.say('T01', { gap: 0.6 });
+  d.act('teacher', 'stomp', stop.at).mood('teacher', 'angry', stop.at);
+  d.act('sam', 'freeze', stop.at).mood('sam', 'shock', stop.at);
+  d.music('none', stop.at);
+  d.sfx('slam', stop.at, 0.7);
+  d.stamp('SAM!', stop.at + 0.05, 0.9, { y: 0.22, size: 0.16, color: '#ff5a5a' });
+  d.shot('A3 the teacher', [d.on('teacher', stop.at, { dist: 2.4, side: -0.3, sy: 0.12, ly: 0.3, fov: 44 })], 0.25);
+  return d.plan(d.t + 0.4);
+}
+
+export default defineShort({
+  id: '${id}',
+  title: '${title}',
+  speakers: SPEAKERS,
+  lines: LINES,
+  voiced: voiced as Voiced,
+  plan,
+  props: { rule: () => easel('#ffffff', [['THE RULES', 0.22, 0.16, '#1b2a5e'], ['NO RUNNING', 0.55, 0.22, '#d8342a']]) },
+});
+`;
+if (story) {
+  mkdirSync('films/voiced', { recursive: true });
+  if (!existsSync(`films/voiced/${id}.json`)) writeFileSync(`films/voiced/${id}.json`, '{}\n');
+}
+writeFileSync(file, story ? storySrc : src);
+console.log(`${file} · open it in the Studio: npm run dev, then ${title}${story ? `; voice it with npm run short -- voice ${id}` : ''}`);

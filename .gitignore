@@ -5,3 +5,5 @@ dist
 *.local
 # renders, review sheets and frames (npm run record / review / shots)
 out/
+# shorts and films about real people: listed by the Studio, never committed
+films/private/

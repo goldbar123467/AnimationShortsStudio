@@ -13,9 +13,11 @@
     "record": "tsx scripts/record.ts",
     "review": "tsx scripts/review.ts",
     "shots": "tsx scripts/shots.ts",
-    "smoke": "tsx scripts/smoke.ts"
+    "smoke": "tsx scripts/smoke.ts",
+    "short": "tsx scripts/short.ts"
   },
   "dependencies": {
+    "@fontsource/inter": "^5.3.1",
     "@fontsource/pixelify-sans": "^5.3.1",
     "three": "^0.186.1"
   },

@@ -12,7 +12,8 @@
     "noUnusedParameters": false,
     "noFallthroughCasesInSwitch": true,
     "isolatedModules": true,
-    "noEmit": true
+    "noEmit": true,
+    "resolveJsonModule": true
   },
   "include": ["src", "films", "tests", "vite.config.ts", "vitest.config.ts"]
 }

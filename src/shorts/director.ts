@@ -1,0 +1,655 @@
+/**
+ * A story short's director: a vertical film told in the style of a blocky-avatar story video (a narrator's voice, big
+ * word-by-word captions, quick cuts, stamped words, sound gags), shot with the film player.
+ * A short is written as calls on a `Director`: lines spoken (timed by their real voice, `films/voiced/<id>.json`), actors
+ * placed, walked and hopped, their acts, faces and hats, camera shots built around a face, sounds and music cues,
+ * stamps (big words over the picture) and a closing card. `plan()` gives the engine's `CutsceneScript` and the
+ * tracks the shorts' own pieces read: the characters (`rig.ts`), the captions (`captions.ts`) and the sound mix
+ * (`scripts/shorts/mix.py`). Pure: the browser, the tests and the scripts build the same plan.
+ */
+import type { Look } from './rig';
+import { WALK, placeAt, type ActorDef, type CamKey, type CutsceneScript, type Fade, type FxCue, type PathKey, type Shot, type V3 } from '../engine/script';
+
+export interface Speaker {
+  /** The name on the caption ('' for the narrator). */
+  name: string;
+  /** A Kokoro voice (`af_heart`, `bm_george`, …) and its language. */
+  voice: string;
+  lang: 'en-us' | 'en-gb';
+  speed?: number;
+  /** Semitones up (a child's voice from an adult one: `scripts/shorts/voice.py`). */
+  pitch?: number;
+  /** The name tag's color. */
+  color: string;
+}
+
+export interface ShortLine {
+  id: string;
+  /** A speaker's id. */
+  who: string;
+  /** The caption. */
+  text: string;
+  /** What the voice says, where the caption's spelling reads wrong aloud. */
+  say?: string;
+}
+
+/** A word of a line and when it is heard, s from the line's start (or, in a plan, from the film's). */
+export interface Word {
+  w: string;
+  t: number;
+  e: number;
+}
+
+export interface VoicedLine {
+  dur: number;
+  words: Word[];
+}
+export type Voiced = Record<string, VoicedLine>;
+
+/** A caption: a few words of a line on screen together, the word being said lit. */
+export interface Caption {
+  at: number;
+  end: number;
+  /** The speaker's name tag ('' for the narrator) and its color. */
+  who: string;
+  color: string;
+  words: Word[];
+}
+
+/** Big words stamped over the picture (RANK 3), popping in and shaking. */
+export interface Stamp {
+  at: number;
+  dur: number;
+  text: string;
+  color?: string;
+  /** Height on screen, 0 the top and 1 the bottom. */
+  y?: number;
+  size?: number;
+}
+
+export interface SoundCue {
+  at: number;
+  name: string;
+  vol?: number;
+}
+
+export interface MusicCue {
+  at: number;
+  /** A track of scripts/shorts/mix.py, or 'none'. */
+  track: string;
+  vol?: number;
+}
+
+export interface VoiceCue {
+  at: number;
+  id: string;
+  dur: number;
+  /** Heard but not captioned (a voice in a chorus). */
+  silent?: boolean;
+}
+
+export interface Key<T> {
+  t: number;
+  v: T;
+}
+
+export interface ActorSpec {
+  /** A look by name (`rig.ts` LOOKS) or one of the short's own, or `prop:<name>` for a prop (`props.ts`, or the short's `props`). */
+  look: string | Look;
+  scale?: number;
+}
+
+export interface ShortPlan {
+  id: string;
+  title: string;
+  dur: number;
+  script: CutsceneScript;
+  looks: Record<string, ActorSpec>;
+  captions: Caption[];
+  stamps: Stamp[];
+  sounds: SoundCue[];
+  music: MusicCue[];
+  voices: VoiceCue[];
+  acts: Record<string, Key<string>[]>;
+  faces: Record<string, Key<string>[]>;
+  hats: Record<string, Key<string>[]>;
+  /** The words each actor says aloud (its mouth moves through them). */
+  talk: Record<string, Word[]>;
+  /** The opening title, and the closing card. */
+  opening?: { at: number; dur: number; text: string };
+  card?: { at: number; title: string; sub: string; foot: string; ladder?: boolean };
+  /** A small tag over the top of the picture (a channel's name); none if not given. */
+  tag?: string;
+  /** The set's own timed pieces (the town's light beam), by name. */
+  cues: Record<string, Key<number>[]>;
+  /** The sets its shots use (`shorts/index.ts` builds them); Chess Town when none is named. */
+  sets: string[];
+  /** A boss's health bar over the picture (its level the cue `bossHp`, 0–1). */
+  boss?: { name: string; from: number; until: number };
+  /** Stretches shown as an old film: black and white, grain, a flicker, a dark edge (a flashback). */
+  grades: { from: number; until: number }[];
+}
+
+/** A face's height on a rig of scale 1 (the eyes), m. */
+export const FACE_H = 1.62;
+/** How far a hat reaches above the eyes on a rig of scale 1 (a mitre's tip), m: a framing keeps it in. */
+export const HAT_ROOM = 0.82;
+
+/** A camera on an actor (`Director.on`). */
+export interface CamOn {
+  /** Meters from their eyes, and radians round from their front (positive to their left). */
+  dist: number;
+  side?: number;
+  /** Above (+) or below (−) their eyes, m. */
+  h?: number;
+  fov?: number;
+  /** Where their eyes sit, a share of the half-screen above the middle (lowered as needed to keep the hat in). */
+  sy?: number;
+  /** Aim this much lower, m, to frame more of the body. */
+  ly?: number;
+  /** From this side instead of the way they face. */
+  face?: number;
+  /** Let the hat go out of the top (an extreme close-up). */
+  crop?: boolean;
+}
+/** Words on a caption at most, and its letters at most. */
+const CAP_WORDS = 3;
+const CAP_LETTERS = 17;
+
+/** An estimate for a line not yet voiced: about three words a second. */
+export function estimate(text: string): VoicedLine {
+  const ws = text.split(/\s+/).filter(Boolean);
+  let t = 0.05;
+  const words = ws.map((w) => {
+    const d = 0.12 + w.length * 0.045;
+    const o = { w, t, e: t + d };
+    t += d + (/[,.!?…:]$/.test(w) ? 0.25 : 0.04);
+    return o;
+  });
+  return { dur: t + 0.05, words };
+}
+
+/** A line's words cut into captions of a few words, breaking after punctuation. */
+export function chunk(words: Word[]): Word[][] {
+  const out: Word[][] = [];
+  let cur: Word[] = [];
+  let letters = 0;
+  for (const w of words) {
+    if (cur.length && (cur.length >= CAP_WORDS || letters + w.w.length > CAP_LETTERS)) {
+      out.push(cur);
+      cur = [];
+      letters = 0;
+    }
+    cur.push(w);
+    letters += w.w.length + 1;
+    if (/[,.!?…:]$/.test(w.w)) {
+      out.push(cur);
+      cur = [];
+      letters = 0;
+    }
+  }
+  if (cur.length) out.push(cur);
+  return out;
+}
+
+/** A board square's center (a1 to h8), squares `size` m across, a1 at −x and +z (rank 8 toward −z). */
+export function square(name: string, size = 3): { x: number; z: number } {
+  const f = name.charCodeAt(0) - 97;
+  const r = Number(name.slice(1));
+  return { x: (f - 3.5) * size, z: (4.5 - r) * size };
+}
+
+/** The facing (radians, the engine's: 0 is +z) from (x0, z0) toward (x1, z1). */
+export const toward = (x0: number, z0: number, x1: number, z1: number) => Math.atan2(x1 - x0, z1 - z0);
+
+interface Live {
+  def: ActorDef;
+  scale: number;
+}
+
+export class Director {
+  /** The film's time, s: where the next call happens unless it says `at`. */
+  t = 0;
+  /** The floor the actors stand on, m (Chess Town's board is raised a little): eyes are measured from it. */
+  ground = 0;
+  private readonly shots: Shot[] = [];
+  private readonly cast = new Map<string, Live>();
+  private readonly looks: Record<string, ActorSpec> = {};
+  private readonly captions: Caption[] = [];
+  private readonly stamps: Stamp[] = [];
+  private readonly sounds: SoundCue[] = [];
+  private readonly music_: MusicCue[] = [];
+  private readonly voices: VoiceCue[] = [];
+  private readonly acts: Record<string, Key<string>[]> = {};
+  private readonly faces: Record<string, Key<string>[]> = {};
+  private readonly hats: Record<string, Key<string>[]> = {};
+  private readonly talk: Record<string, Word[]> = {};
+  private readonly fx: FxCue[] = [];
+  private readonly fades: Fade[] = [];
+  private readonly cues: Record<string, Key<number>[]> = {};
+  private title_?: ShortPlan['opening'];
+  private set_: string | undefined;
+  private readonly sets = new Set<string>();
+  private boss_?: ShortPlan['boss'];
+  private card_?: ShortPlan['card'];
+  private readonly grades: ShortPlan['grades'] = [];
+  private tag_: string | undefined;
+
+  constructor(
+    readonly id: string,
+    readonly name: string,
+    readonly speakers: Record<string, Speaker>,
+    readonly lines: ShortLine[],
+    readonly voiced: Voiced,
+    /** Which actor speaks for a speaker (their mouth moves); the narrator has none. */
+    readonly speaksAs: Record<string, string>,
+  ) {}
+
+  // ---- time
+
+  at(t: number): this {
+    this.t = t;
+    return this;
+  }
+
+  wait(s: number): this {
+    this.t += s;
+    return this;
+  }
+
+  // ---- lines
+
+  /** A line's voice (or an estimate before it is voiced). */
+  voice(id: string): VoicedLine {
+    const l = this.lines.find((x) => x.id === id);
+    if (!l) throw new Error(`short ${this.id}: no line ${id}`);
+    return this.voiced[id] ?? estimate(l.text);
+  }
+
+  /**
+   * A line spoken from `at` (default now): its voice, its captions and the speaker's mouth. Time moves on to its end
+   * and `gap` s more, unless `keep`. Returns when it starts and ends, and when a word of it is heard.
+   */
+  say(id: string, o: { at?: number; gap?: number; keep?: boolean; caption?: boolean; also?: string[] } = {}): { at: number; end: number; words: Word[]; word(w: string, n?: number): number } {
+    const l = this.lines.find((x) => x.id === id)!;
+    const v = this.voice(id);
+    const at = o.at ?? this.t;
+    const sp = this.speakers[l.who];
+    const words = v.words.map((w) => ({ w: w.w, t: at + w.t, e: at + w.e }));
+    this.voices.push({ at, id, dur: v.dur, silent: o.caption === false || undefined });
+    // a voice in a chorus is heard but not captioned (`caption: false`); `also` moves more mouths with it
+    if (o.caption !== false) for (const c of chunk(words)) this.captions.push({ at: c[0].t, end: c[c.length - 1].e, who: sp?.name ?? '', color: sp?.color ?? '#ffffff', words: c });
+    for (const actor of [this.speaksAs[l.who], ...(o.also ?? [])]) if (actor) (this.talk[actor] ??= []).push(...words);
+    const end = at + v.dur;
+    if (!o.keep) this.t = end + (o.gap ?? 0.12);
+    const word = (w: string, n = 0) => {
+      const hits = words.filter((x) => x.w.toLowerCase().replace(/[^\w']/g, '') === w.toLowerCase());
+      const hit = hits[n] ?? hits[0];
+      if (!hit) throw new Error(`short ${this.id}: no word '${w}' in ${id}`);
+      return hit.t;
+    };
+    return { at, end, words, word };
+  }
+
+  // ---- actors
+
+  /** An actor on the set from `at` (default 0): its look, where it stands (`y` up, on a stage), which way it faces. */
+  actor(id: string, look: string | Look, x: number, z: number, face: number, o: { scale?: number; from?: number; until?: number; y?: number } = {}): this {
+    const def: ActorDef = { id, prop: id, path: [{ t: 0, x, z, y: o.y, face }], clips: [], from: o.from, until: o.until };
+    if (o.scale) def.scale = o.scale;
+    this.cast.set(id, { def, scale: o.scale ?? 1 });
+    this.looks[id] = { look, scale: o.scale };
+    return this;
+  }
+
+  /** Seen only from `from` and before `until` (a king inside his castle, a rook gone into the restroom). */
+  span(id: string, from?: number, until?: number): this {
+    const a = this.cast.get(id);
+    if (!a) throw new Error(`short ${this.id}: no actor ${id}`);
+    if (from !== undefined) a.def.from = from;
+    if (until !== undefined) a.def.until = until;
+    return this;
+  }
+
+  private path(id: string): PathKey[] {
+    const a = this.cast.get(id);
+    if (!a) throw new Error(`short ${this.id}: no actor ${id}`);
+    return a.def.path;
+  }
+
+  private key(id: string, k: PathKey): void {
+    const p = this.path(id);
+    const last = p[p.length - 1];
+    if (k.t < last.t - 1e-6) throw new Error(`short ${this.id}: ${id}'s key at ${k.t.toFixed(2)} is before its last at ${last.t.toFixed(2)}`);
+    p.push(k);
+  }
+
+  /** Where an actor stands at `t`. */
+  pos(id: string, t = this.t): { x: number; z: number; y: number } {
+    // a hair after `t`: a camera keyed on the very frame of a cut sees where the actor is cut to
+    const p = placeAt(this.path(id), t + 1e-4);
+    return { x: p.x, z: p.z, y: p.y };
+  }
+
+  /** The way an actor faces at `t`: its last key's angle, or the way it last moved. */
+  facing(id: string, t = this.t): number {
+    const p = this.path(id);
+    let f = 0;
+    let prev: PathKey | null = null;
+    for (const k of p) {
+      if (k.t > t) break;
+      if (typeof k.face === 'number') f = k.face;
+      else if (typeof k.face === 'string' && k.face !== WALK && this.cast.has(k.face)) {
+        const o = this.pos(k.face, t);
+        f = toward(k.x, k.z, o.x, o.z);
+      } else if (k.face === WALK && prev && (k.x !== prev.x || k.z !== prev.z)) f = toward(prev.x, prev.z, k.x, k.z);
+      else if (!k.face && prev && (k.x !== prev.x || k.z !== prev.z)) f = toward(prev.x, prev.z, k.x, k.z);
+      prev = k;
+    }
+    return f;
+  }
+
+  /** Moved there at once at `at` (between shots), `y` m up if it is in the air. */
+  place(id: string, x: number, z: number, face?: number, at = this.t, y?: number): this {
+    this.key(id, { t: at, x, z, y, face, e: 'cut' });
+    return this;
+  }
+
+  /** Turned to an angle, or toward another actor (where it stands, at its height). */
+  face(id: string, face: number | string, at = this.t): this {
+    const p = this.pos(id, at);
+    this.key(id, { t: at, x: p.x, z: p.z, y: p.y || undefined, face });
+    return this;
+  }
+
+  /**
+   * Walks (or slides, `e: 'linear'`) to (x, z) over `dur` s from `at`, facing the way it goes, then `face`; on the
+   * ground, or from the height it is at to `y` (along a stage, down its steps).
+   */
+  walk(id: string, x: number, z: number, dur: number, o: { at?: number; face?: number | string; e?: 'ease' | 'linear'; y?: number } = {}): this {
+    const at = o.at ?? this.t;
+    const p = this.pos(id, at);
+    const up = o.y !== undefined;
+    this.key(id, { t: at, x: p.x, z: p.z, y: up ? p.y : undefined, face: WALK });
+    this.key(id, { t: at + dur, x, z, y: up ? o.y : undefined, e: o.e, face: o.face });
+    return this;
+  }
+
+  /** A hop to (x, z): up `height` m and down in `dur` s, along a parabola. */
+  hop(id: string, x: number, z: number, dur: number, height: number, o: { at?: number; face?: number | string } = {}): this {
+    const at = o.at ?? this.t;
+    const p = this.pos(id, at);
+    this.key(id, { t: at, x: p.x, z: p.z, face: WALK });
+    const n = 10;
+    for (let i = 1; i <= n; i++) {
+      const k = i / n;
+      this.key(id, { t: at + dur * k, x: p.x + (x - p.x) * k, z: p.z + (z - p.z) * k, y: 4 * height * k * (1 - k), e: 'linear', face: i === n ? o.face : undefined });
+    }
+    return this;
+  }
+
+  /**
+   * Through the air in a straight line to (x, y, z) over `dur` s: rising and slowing (`out`, a jump's way up) or
+   * dropping and speeding up (`in`, a fall).
+   */
+  arc(id: string, x: number, z: number, y: number, dur: number, o: { at?: number; ease: 'out' | 'in'; face?: number | string }): this {
+    const at = o.at ?? this.t;
+    const p = this.pos(id, at);
+    this.key(id, { t: at, x: p.x, z: p.z, y: p.y, face: o.face ?? WALK });
+    const n = 8;
+    for (let i = 1; i <= n; i++) {
+      const k = i / n;
+      const e = o.ease === 'out' ? 1 - (1 - k) * (1 - k) : k * k;
+      this.key(id, { t: at + dur * k, x: p.x + (x - p.x) * k, z: p.z + (z - p.z) * k, y: p.y + (y - p.y) * e, e: 'linear' });
+    }
+    return this;
+  }
+
+  /** Straight through the air at an even speed to (x, y, z) over `dur` s (a plane passing over). */
+  glide(id: string, x: number, z: number, y: number, dur: number, o: { at?: number; face?: number | string } = {}): this {
+    const at = o.at ?? this.t;
+    const p = this.pos(id, at);
+    this.key(id, { t: at, x: p.x, z: p.z, y: p.y, face: o.face ?? WALK });
+    this.key(id, { t: at + dur, x, z, y, e: 'linear' });
+    return this;
+  }
+
+  /** Flies off along a parabola (struck): to (x, z), up `height`, its `act` tumbling. */
+  fly(id: string, x: number, z: number, dur: number, height: number, at = this.t): this {
+    this.hop(id, x, z, dur, height, { at });
+    return this;
+  }
+
+  act(id: string, act: string, at = this.t): this {
+    (this.acts[id] ??= []).push({ t: at, v: act });
+    return this;
+  }
+
+  mood(id: string, face: string, at = this.t): this {
+    (this.faces[id] ??= []).push({ t: at, v: face });
+    return this;
+  }
+
+  hat(id: string, hat: string, at = this.t): this {
+    (this.hats[id] ??= []).push({ t: at, v: hat });
+    return this;
+  }
+
+  // ---- the camera
+
+  /** A shot from `at` (its first key's time): its keys, on the set in use (`useSet`). */
+  shot(name: string, cam: CamKey[], shake = 0): this {
+    this.shots.push({ at: cam[0].t, name, cam, shake: shake || undefined, set: this.set_ });
+    return this;
+  }
+
+  /** The set the next shots are on. */
+  useSet(name: string): this {
+    this.set_ = name;
+    this.sets.add(name);
+    return this;
+  }
+
+  /** A small tag over the top of the picture all through (a channel's name). */
+  tag(text: string): this {
+    this.tag_ = text;
+    return this;
+  }
+
+  /** A boss's health bar from `from` to `until` (its level is the cue `bossHp`). */
+  boss(name: string, from: number, until: number): this {
+    this.boss_ = { name, from, until };
+    return this;
+  }
+
+  /** An actor's eyes at `t`. */
+  eyes(id: string, t = this.t): V3 {
+    const p = this.pos(id, t);
+    const s = this.cast.get(id)!.scale;
+    return [p.x, this.ground + p.y + FACE_H * s, p.z];
+  }
+
+  /**
+   * A camera key on an actor: `dist` m from them, `side` radians round from their front (positive to their left),
+   * at their eyes' height plus `h`, aimed so their eyes sit `sy` of the half-screen above the middle (0.3 keeps them
+   * clear of the captions), and `ly` m lower still to frame their body.
+   */
+  on(id: string, t: number, o: CamOn): CamKey {
+    const e = this.eyes(id, t);
+    const a = (o.face ?? this.facing(id, t)) + (o.side ?? 0);
+    const fov = o.fov ?? 40;
+    const p: V3 = [e[0] + Math.sin(a) * o.dist, e[1] + (o.h ?? 0), e[2] + Math.cos(a) * o.dist];
+    // never above where the hat still fits under the frame's top (unless the shot crops it on purpose)
+    const half = o.dist * Math.tan(((fov / 2) * Math.PI) / 180);
+    const room = o.crop ? Infinity : 0.86 - (HAT_ROOM * this.cast.get(id)!.scale + (o.ly ?? 0)) / half;
+    return { t, p, l: aimAt(p, [e[0], e[1] - (o.ly ?? 0), e[2]], fov, Math.min(o.sy ?? 0.3, room)), fov };
+  }
+
+  /**
+   * A shot that follows an actor from `t0` to `t1`: `on`'s framing every `step` s, from the side they faced at `t0`
+   * (or `face`), so the camera rides along as they walk, hop or zoom.
+   */
+  track(name: string, id: string, t0: number, t1: number, o: CamOn, step = 0.25): this {
+    const face = o.face ?? this.facing(id, t0);
+    const keys: CamKey[] = [];
+    const n = Math.max(2, Math.ceil((t1 - t0) / step));
+    for (let i = 0; i <= n; i++) keys.push(this.on(id, t0 + ((t1 - t0) * i) / n, { ...o, face }));
+    return this.shot(name, keys);
+  }
+
+  /** A camera key from `p` with a point `at` sitting `sy` of the half-screen above the middle. */
+  from(t: number, p: V3, at: V3, fov = 40, sy = 0.3): CamKey {
+    return { t, p, l: aimAt(p, at, fov, sy), fov };
+  }
+
+  // ---- sound, words over the picture, looks
+
+  sfx(name: string, at = this.t, vol?: number): this {
+    this.sounds.push({ at, name, vol });
+    return this;
+  }
+
+  music(track: string, at = this.t, vol?: number): this {
+    this.music_.push({ at, track, vol });
+    return this;
+  }
+
+  stamp(text: string, at = this.t, dur = 1.1, o: { color?: string; y?: number; size?: number } = {}): this {
+    this.stamps.push({ at, dur, text, ...o });
+    return this;
+  }
+
+  /** The engine's looks: sparks, bursts, rings (in a color). */
+  effect(c: FxCue): this {
+    this.fx.push(c);
+    return this;
+  }
+
+  fade(at: number, dur: number, to: 0 | 1): this {
+    this.fades.push({ at, dur, to });
+    return this;
+  }
+
+  /** A timed level for the set's own pieces (a light beam), eased from the last key. */
+  cue(name: string, v: number, at = this.t): this {
+    (this.cues[name] ??= []).push({ t: at, v });
+    return this;
+  }
+
+  /** From `from` to `until`, the picture is an old film (a flashback in black and white). */
+  oldFilm(from: number, until: number): this {
+    this.grades.push({ from, until });
+    return this;
+  }
+
+  /** Mouths open and close from `at` for `dur` s with no voice of their own (a choir singing over the music). */
+  sing(ids: string[], at: number, dur: number): this {
+    const words: Word[] = [];
+    for (let t = at; t < at + dur; t += 0.6) words.push({ w: 'ah', t, e: Math.min(at + dur, t + 0.45) });
+    for (const id of ids) (this.talk[id] ??= []).push(...words);
+    return this;
+  }
+
+  title(text: string, at: number, dur: number): this {
+    this.title_ = { at, dur, text };
+    return this;
+  }
+
+  /** The closing card from `at`: a title (lines split by `\n`), a line under it, a button's words (or none), and `ladder`, a pawn climbing eight ranks over it. */
+  card(at: number, title: string, sub: string, foot = '', o: { ladder?: boolean } = {}): this {
+    this.card_ = { at, title, sub, foot, ...(o.ladder ? { ladder: true } : {}) };
+    return this;
+  }
+
+  // ---- done
+
+  plan(dur: number): ShortPlan {
+    const byT = <T extends { t: number }>(a: T[]) => a.sort((x, y) => x.t - y.t);
+    const byAt = <T extends { at: number }>(a: T[]) => a.sort((x, y) => x.at - y.at);
+    for (const k of Object.values(this.acts)) byT(k);
+    for (const k of Object.values(this.faces)) byT(k);
+    for (const k of Object.values(this.hats)) byT(k);
+    for (const k of Object.values(this.cues)) byT(k);
+    const script: CutsceneScript = {
+      id: this.id,
+      dur,
+      shots: byAt(this.shots),
+      actors: [...this.cast.values()].map((a) => a.def),
+      lines: [],
+      fx: byAt(this.fx),
+      sfx: [],
+      warps: [],
+      fades: byAt(this.fades),
+      music: [],
+    };
+    return {
+      id: this.id,
+      title: this.name,
+      dur,
+      script,
+      looks: this.looks,
+      captions: byAt(this.captions),
+      stamps: byAt(this.stamps),
+      sounds: byAt(this.sounds),
+      music: byAt(this.music_),
+      voices: byAt(this.voices),
+      acts: this.acts,
+      faces: this.faces,
+      hats: this.hats,
+      talk: this.talk,
+      opening: this.title_,
+      card: this.card_,
+      cues: this.cues,
+      sets: this.sets.size ? [...this.sets] : ['town'],
+      boss: this.boss_,
+      grades: this.grades,
+      tag: this.tag_,
+    };
+  }
+}
+
+/** The look point from `p` that puts `at` at `sy` of the half-screen above the middle, for a lens of `fov` degrees. */
+export function aimAt(p: V3, at: V3, fov: number, sy: number): V3 {
+  const d = Math.hypot(at[0] - p[0], at[1] - p[1], at[2] - p[2]);
+  const drop = d * Math.tan(((fov / 2) * Math.PI) / 180) * sy;
+  return [at[0], at[1] - drop, at[2]];
+}
+
+/** The value of a key track at `t`: the last key's (`step`), or eased from it to the next. */
+export function keyAt<T>(keys: Key<T>[] | undefined, t: number, def: T): T {
+  if (!keys?.length) return def;
+  let v = def;
+  for (const k of keys) if (k.t <= t) v = k.v;
+  return v;
+}
+
+/** A level track at `t`, eased between keys over `ease` s after each. */
+export function levelAt(keys: Key<number>[] | undefined, t: number, ease = 0.6): number {
+  if (!keys?.length) return 0;
+  let prev = 0;
+  let cur = 0;
+  let since = Infinity;
+  for (const k of keys) {
+    if (k.t > t) break;
+    prev = cur;
+    cur = k.v;
+    since = t - k.t;
+  }
+  if (since === Infinity) return 0;
+  const k = Math.min(1, since / ease);
+  return prev + (cur - prev) * k * k * (3 - 2 * k);
+}
+
+/** When a key track last changed before `t`, and to what. */
+export function keySince<T>(keys: Key<T>[] | undefined, t: number): { v: T; since: number; prev: T | null; prevSince: number } | null {
+  if (!keys?.length) return null;
+  let cur: Key<T> | null = null;
+  let prev: Key<T> | null = null;
+  for (const k of keys) {
+    if (k.t > t) break;
+    prev = cur;
+    cur = k;
+  }
+  if (!cur) return null;
+  return { v: cur.v, since: t - cur.t, prev: prev?.v ?? null, prevSince: prev ? t - prev.t : Infinity };
+}
