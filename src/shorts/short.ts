@@ -121,7 +121,10 @@ function animatePeople(plan: ShortPlan, t: number, dt: number, prop: (id: string
     const a = keySince(plan.acts[def.id], t);
     const act = a?.v ?? 'idle';
     let pose = actPose(act, a?.since ?? t, t);
-    if (a?.prev && a.since < BLEND) {
+    // no blend into an act that starts where they were cut to a new place: half of a seated pose on someone standing
+    // on the playground puts their feet in the ground
+    const cutIn = a ? def.path.some((k) => k.e === 'cut' && Math.abs(k.t - (t - a.since)) < 1e-4) : false;
+    if (a?.prev && a.since < BLEND && !cutIn) {
       const k = a.since / BLEND;
       pose = blend(actPose(a.prev, a.prevSince, t), pose, k * k * (3 - 2 * k));
     }

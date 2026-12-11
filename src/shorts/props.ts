@@ -169,9 +169,10 @@ function deskWith(what: 'sheet' | 'book' | 'laptop' | 'lab' | 'ixl'): THREE.Grou
     [0.4, 0.25],
   ])
     g.add(block(0.04, 0.72, 0.04, '#3a3f4b', x, 0.36, z));
-  g.add(block(0.46, 0.04, 0.42, '#2a4fb8', 0, 0.44, -CHAIR));
-  g.add(block(0.46, 0.42, 0.04, '#2a4fb8', 0, 0.68, -CHAIR - 0.21));
-  for (const x of [-0.2, 0.2]) for (const z of [-CHAIR - 0.18, -CHAIR + 0.18]) g.add(block(0.03, 0.44, 0.03, '#3a3f4b', x, 0.22, z));
+  // the seat where a seated student's thighs rest (the rig's sitting height), so no one sinks into it
+  g.add(block(0.46, 0.04, 0.42, '#2a4fb8', 0, 0.345, -CHAIR));
+  g.add(block(0.46, 0.42, 0.04, '#2a4fb8', 0, 0.58, -CHAIR - 0.21));
+  for (const x of [-0.2, 0.2]) for (const z of [-CHAIR - 0.18, -CHAIR + 0.18]) g.add(block(0.03, 0.345, 0.03, '#3a3f4b', x, 0.1725, z));
   if (what === 'sheet') {
     const sheet = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.38), lambert('#fbfbf6'));
     sheet.rotation.x = -Math.PI / 2;
