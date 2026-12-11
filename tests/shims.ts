@@ -14,6 +14,9 @@ function fakeContext2D(): unknown {
       createImageData: (w: number, h: number) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
       getImageData: (_x: number, _y: number, w: number, h: number) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
       measureText: () => ({ width: 0 }),
+      createLinearGradient: () => ({ addColorStop: noop }),
+      createRadialGradient: () => ({ addColorStop: noop }),
+      createPattern: () => ({}),
     },
     {
       get: (t, k) => (k in t ? t[k as keyof typeof t] : noop),
