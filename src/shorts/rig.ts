@@ -228,10 +228,10 @@ export const ACTS: Record<string, ActFn> = {
   // flat on his back, dizzy
   fall: (u) => ({ lean: -1.5 * ease(u / 0.22), y: 0.16 * ease(u / 0.22), armL: [0, 0, 1.25], armR: [0, 0, -1.25], legL: -0.35, legR: 0.15, head: [0.1, 0.35 * s(u * 7), 0] }),
   // sitting on a stool (legs out in front), hands on the table
-  // hands resting on the desk top in front (at -1.05 they went through it)
+  // a resting hand lies on the desk top in front at -1.17 (at -1.05 it went through): every seated pose's resting arm
   sit: (_u, t) => ({ y: SIT_Y, legL: -1.45, legR: -1.45, armL: [-1.17, 0, 0.06], armR: [-1.17, 0, -0.06], head: [0.18 + 0.03 * s(t * 1.3), 0.05 * s(t * 0.7), 0] }),
-  sitThink: (_u, t) => ({ y: SIT_Y, legL: -1.45, legR: -1.45, armL: [-1.05, 0, 0.06], armR: [-2.35, 0.35, -0.3], head: [0.1, 0, 0.18 + 0.04 * s(t * 2)] }),
-  sitTalk: (_u, t) => ({ y: SIT_Y, legL: -1.45, legR: -1.45, armL: [-1.05, 0, 0.06], armR: [-1.4 - 0.2 * s(t * 4), 0, -0.25], head: [0.05 * s(t * 7), 0.1 * s(t * 1.3), 0] }),
+  sitThink: (_u, t) => ({ y: SIT_Y, legL: -1.45, legR: -1.45, armL: [-1.17, 0, 0.06], armR: [-2.35, 0.35, -0.3], head: [0.1, 0, 0.18 + 0.04 * s(t * 2)] }),
+  sitTalk: (_u, t) => ({ y: SIT_Y, legL: -1.45, legR: -1.45, armL: [-1.17, 0, 0.06], armR: [-1.4 - 0.2 * s(t * 4), 0, -0.25], head: [0.05 * s(t * 7), 0.1 * s(t * 1.3), 0] }),
   // a piece slammed down: the hand up, then down hard
   slam: (u) => ({ y: SIT_Y + (u > 0.2 && u < 0.32 ? 0.04 : 0), legL: -1.45, legR: -1.45, armL: [-1.05, 0, 0.06], armR: [u < 0.2 ? -1.05 - 1.6 * ease(u / 0.2) : -2.65 + 1.75 * ease((u - 0.2) / 0.08), 0, -0.08], head: [0.25, 0, 0] }),
   sitShock: (u) => ({ y: SIT_Y + (u < 0.3 ? s((u / 0.3) * Math.PI) * 0.12 : 0), legL: -1.45, legR: -1.45, armL: [-0.3, 0, 2.3 * ease(u / 0.12)], armR: [-0.3, 0, -2.3 * ease(u / 0.12)], lean: -0.16, head: [-0.22, 0, 0] }),
@@ -245,7 +245,7 @@ export const ACTS: Record<string, ActFn> = {
   sleepWrite: (_u, t) => ({ y: SIT_Y, legL: -1.45, legR: -1.45, lean: 0.38, armL: [-1.55, 0.4, 0.35], armR: [-1.15 + 0.1 * s(t * 34), 0.2 * s(t * 27), -0.1], head: [0.7, 0, 0.35 + 0.03 * s(t * 1.5)] }),
   paperUp: (_u, t) => ({ y: SIT_Y, legL: -1.45, legR: -1.45, armL: [-1.95, -0.3, 0.12], armR: [-1.95, 0.3, -0.12], head: [0.05, 0.03 * s(t * 2), 0] }),
   sitStill: () => ({ y: SIT_Y, legL: -1.45, legR: -1.45, armL: [-1.17, 0, 0.06], armR: [-1.17, 0, -0.06] }),
-  sitSweat: (_u, t) => ({ y: SIT_Y + 0.006 * s(t * 47), legL: -1.45, legR: -1.45, armL: [-1.05, 0, 0.06], armR: [-2.25, 0.35, -0.3], head: [0.12 + 0.02 * s(t * 41), 0, 0.1] }),
+  sitSweat: (_u, t) => ({ y: SIT_Y + 0.006 * s(t * 47), legL: -1.45, legR: -1.45, armL: [-1.17, 0, 0.06], armR: [-2.25, 0.35, -0.3], head: [0.12 + 0.02 * s(t * 41), 0, 0.1] }),
   sitClap: (_u, t) => ({ y: SIT_Y, legL: -1.45, legR: -1.45, armL: [-1.3, 0, 0.3 + 0.28 * Math.abs(s(t * 9))], armR: [-1.3, 0, -0.3 - 0.28 * Math.abs(s(t * 9))], head: [-0.1, 0, 0] }),
   clap: (_u, t) => ({ armL: [-1.3, 0, 0.32 + 0.3 * Math.abs(s(t * 9))], armR: [-1.3, 0, -0.32 - 0.3 * Math.abs(s(t * 9))], head: [-0.1, 0, 0], y: Math.abs(s(t * 9)) * 0.02 }),
   // the mascot: claws up and a roar; the head lifted off, then held
@@ -262,7 +262,7 @@ export const ACTS: Record<string, ActFn> = {
   nod: (_u, t) => ({ head: [0.2 + 0.18 * s(t * 5), 0, 0], armL: [0, 0, 0.08], armR: [0, 0, -0.08] }),
   // the six seven in a seat; looking round the room from a seat; shrinking under a teacher's look
   sitSix: (_u, t) => ({ y: SIT_Y, legL: -1.45, legR: -1.45, armL: [-1.3 + 0.38 * s(t * 10), 0, 0.22], armR: [-1.3 - 0.38 * s(t * 10), 0, -0.22], head: [0.02, 0, 0.12 * s(t * 5)], side: 0.04 * s(t * 5) }),
-  sitLook: (_u, t) => ({ y: SIT_Y, legL: -1.45, legR: -1.45, armL: [-1.05, 0, 0.06], armR: [-1.05, 0, -0.06], head: [0.05, 0.55 * s(t * 2.6), 0] }),
+  sitLook: (_u, t) => ({ y: SIT_Y, legL: -1.45, legR: -1.45, armL: [-1.17, 0, 0.06], armR: [-1.17, 0, -0.06], head: [0.05, 0.55 * s(t * 2.6), 0] }),
   shrink: (u, t) => ({ y: SIT_Y - 0.05 * ease(u / 0.3), legL: -1.45, legR: -1.45, lean: -0.08, armL: [-0.35, 0, 0.02], armR: [-0.35, 0, -0.02], head: [0.22, 0, 0.004 * s(t * 50)], sq: 1 - 0.1 * ease(u / 0.3) }),
   // at the board, writing; leaning over a desk (the frame mog)
   write: (_u, t) => ({ armR: [-2.35 + 0.12 * s(t * 7), 0.18 * s(t * 5), -0.25], armL: [0, 0, 0.1], head: [-0.08, 0, 0] }),
@@ -292,7 +292,7 @@ export const ACTS: Record<string, ActFn> = {
   chute: (_u, t) => ({ armL: [-0.15, 0, 2.55], armR: [-0.15, 0, -2.55], legL: 0.18 * s(t * 3), legR: -0.18 * s(t * 3), head: [-0.1, 0, 0] }),
   ride: (_u, t) => ({ y: 0.14, lean: 0.16, legL: -0.55, legR: -0.55, armL: [-1.15, 0, 0.2], armR: [-1.15, 0, -0.2], head: [-0.15, 0, 0.05 * s(t * 20)] }),
   skate: (_u, t) => ({ y: 0.12, lean: 0.05, side: 0.06 * s(t * 2.4), legL: -0.14, legR: 0.14, armL: [-0.25, 0, 1.05 + 0.12 * s(t * 2.4)], armR: [-0.25, 0, -1.05 + 0.12 * s(t * 2.4)], head: [-0.05, 0, 0] }),
-  sitNod: (_u, t) => ({ y: SIT_Y, legL: -1.45, legR: -1.45, armL: [-1.05, 0, 0.06], armR: [-1.05, 0, -0.06], head: [0.18 + 0.16 * s(t * 5), 0, 0] }),
+  sitNod: (_u, t) => ({ y: SIT_Y, legL: -1.45, legR: -1.45, armL: [-1.17, 0, 0.06], armR: [-1.17, 0, -0.06], head: [0.18 + 0.16 * s(t * 5), 0, 0] }),
   spinBall: (_u, t) => ({ armR: [-0.15, 0, -2.85], armL: [0.05, 0, 0.32], legR: -0.3, head: [-0.08, -0.15, 0.12 + 0.03 * s(t * 3)], y: 0.02 }),
   // the street: sprinting (arms pumping), on fire, up a wall (the body level, feet on the wall), push-ups (the
   // arms splaying to sink the chest), a backflip (turned about the feet, lifted to keep the middle up), a slide on the
@@ -324,14 +324,14 @@ export const ACTS: Record<string, ActFn> = {
   // The Cringe Rule: posing pretty (a hand under the chin, the head tipped, a sway); a fake cough in a seat (a fist to
   // the mouth, the body jolting); pointing from a seat; arms crossed; a bow
   pretty: (_u, t) => ({ armR: [-2.55, 0.5, -0.62], armL: [-2.55, -0.5, 0.62], head: [-0.05, 0.1, 0.26 + 0.04 * s(t * 3)], side: 0.06 * s(t * 3), y: 0.01 * s(t * 3) }),
-  sitCough: (_u, t) => ({ y: SIT_Y + 0.02 * Math.abs(s(t * 14)), legL: -1.45, legR: -1.45, lean: 0.12 + 0.12 * Math.abs(s(t * 7)), armR: [-2.25, 0.4, -0.4], armL: [-1.05, 0, 0.06], head: [0.2 + 0.1 * Math.abs(s(t * 7)), 0, 0] }),
-  sitPoint: (_u, t) => ({ y: SIT_Y, legL: -1.45, legR: -1.45, armR: [-1.6, 0, -0.05 + 0.03 * s(t * 9)], armL: [-1.05, 0, 0.06], head: [-0.05, 0, 0] }),
+  sitCough: (_u, t) => ({ y: SIT_Y + 0.02 * Math.abs(s(t * 14)), legL: -1.45, legR: -1.45, lean: 0.12 + 0.12 * Math.abs(s(t * 7)), armR: [-2.25, 0.4, -0.4], armL: [-1.17, 0, 0.06], head: [0.2 + 0.1 * Math.abs(s(t * 7)), 0, 0] }),
+  sitPoint: (_u, t) => ({ y: SIT_Y, legL: -1.45, legR: -1.45, armR: [-1.6, 0, -0.05 + 0.03 * s(t * 9)], armL: [-1.17, 0, 0.06], head: [-0.05, 0, 0] }),
   crossed: (_u, t) => ({ armL: [-1.25, -0.9, 0.35], armR: [-1.15, 0.9, -0.35], head: [-0.08, 0.1 * s(t * 1.2), 0.12], lean: -0.04 }),
   // ripping a sheet in two at the chest, the halves flung out
   // leaning back in a seat, hands behind the head (no IXL for him)
   sitChill: (_u, t) => ({ y: SIT_Y, legL: -1.45, legR: -1.45, lean: -0.18, armL: [-2.6, -0.4, 1.0], armR: [-2.6, 0.4, -1.0], head: [-0.15, 0.08 * s(t * 0.8), 0] }),
   rip: (u) => ({ armL: [-1.45, 0, 0.25 + 0.9 * ease(u / 0.25)], armR: [-1.45, 0, -0.25 - 0.9 * ease(u / 0.25)], head: [0.15, 0, 0], y: 0.05 * s(Math.min(1, u / 0.25) * Math.PI) }),
-  sitRaise: (_u, t) => ({ y: SIT_Y, legL: -1.45, legR: -1.45, armR: [-3.0 + 0.05 * s(t * 6), 0, -0.15], armL: [-1.05, 0, 0.06], head: [-0.12, 0, 0] }),
+  sitRaise: (_u, t) => ({ y: SIT_Y, legL: -1.45, legR: -1.45, armR: [-3.0 + 0.05 * s(t * 6), 0, -0.15], armL: [-1.17, 0, 0.06], head: [-0.12, 0, 0] }),
   bow: (u) => ({ lean: 0.55 * ease(u / 0.35), armL: [0.2, 0, 0.1], armR: [-0.9 * ease(u / 0.35), 0.4, -0.5], head: [0.25, 0, 0] }),
   // mopping: both hands on the handle low in front, the body (and the mop, `setGear`) swinging side to side
   mop: (_u, t) => ({ turn: 0.45 * s(t * 4), lean: 0.15, armL: [-0.75, 0, 0.12], armR: [-0.55, 0, -0.12], head: [0.25, 0, 0] }),
