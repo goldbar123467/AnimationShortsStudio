@@ -23,8 +23,9 @@ The format is [docs/story-shorts.md](../../../docs/story-shorts.md); `films/home
 
 1. `npm run short -- voice <id>`. Again after any change to a line.
 2. `npm run review -- shots <id>`: the cut list.
-3. Stills of the middle of every shot on one sheet: `npm run review -- stills <id> --at <mids> --cols 7` (the mids are each shot's start plus its end, halved). Read the image.
-4. Fix what the checklist below names, and take the stills again. Repeat until a pass finds nothing.
+3. Clipping: `npm run review -- clips <id>` until it prints `no clips`, then once more with `--step 0.1`. The anti-lazy skill (`.claude/skills/anti-lazy/SKILL.md`) has what clipped before and the fixes.
+4. Stills of the middle of every shot on one sheet: `npm run review -- stills <id> --at <mids> --cols 7` (the mids are each shot's start plus its end, halved). Read the image.
+5. Fix what the checklist below names, and take the stills again. Repeat until a pass finds nothing.
 
 ## 4. Make it
 
@@ -43,6 +44,10 @@ The format is [docs/story-shorts.md](../../../docs/story-shorts.md); `films/home
 - Mouths: the actor who speaks for a speaker is in the Director's last argument; a chorus moves more mouths with `also`.
 - A seated act (`sit…`) on someone standing, or a standing act at a desk.
 - The closing card over the shot that pays off the story: give the payoff a beat first.
+- People inside each other, inside a prop or sunk into the ground: `clips` finds it; seeing it on a still is too late.
+- A line that likens a person to an animal, or laughs at their race, skin, hair, body or name. Out, whoever's story it is.
+- Flat grass to the horizon or a bare sky behind a shot: the outdoor sets have surroundings; aim at them.
+- A shot left on an empty spot after everyone in it has run off.
 
 ## 6. Rules
 

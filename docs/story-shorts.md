@@ -39,9 +39,10 @@ Look before rendering. A render takes a couple of minutes; stills take seconds.
 ```bash
 npm run review -- shots my-short
 npm run review -- stills my-short --at 1.3,2.9,3.9 --cols 7
+npm run review -- clips my-short --step 0.1
 ```
 
-`shots` lists every shot's start, length and lens. `stills` draws any moments with each shot's name and time stamped on. A good first pass is the middle of every shot on one sheet. Look for: a face hidden behind a prop or another person, a camera inside a wall or a body, words on a board or sign cut off by the narrow frame, a stamp still up over the next shot, a title or stamp running off the edge.
+`shots` lists every shot's start, length and lens. `stills` draws any moments with each shot's name and time stamped on. `clips` measures every moment for anyone inside anyone, inside a prop or sunk into the ground, and prints each with its time, shot and the parts; it should print `no clips`. A good first pass is the middle of every shot on one sheet. Look for: a face hidden behind a prop or another person, a camera inside a wall or a body, words on a board or sign cut off by the narrow frame, a stamp still up over the next shot, a title or stamp running off the edge.
 
 After the render, `npm run short -- sheet my-short` and read the sheet frame by frame against the lines.
 
