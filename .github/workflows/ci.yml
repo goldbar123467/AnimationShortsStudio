@@ -7,7 +7,11 @@ on:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,3 +23,29 @@ jobs:
       - run: npm test
       - run: npx tsx scripts/review.ts check
       - run: npx vite build
+
+  # The Studio in headless Chromium on both systems, as a render runs it: every film opens and plays, and a film
+  # renders to MP4 split between two workers. The runners have no graphics card, so this is the software path; the
+  # doctor's report shows what each tried.
+  render:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - if: runner.os == 'Windows'
+        run: choco install ffmpeg -y --no-progress
+      - run: npm run doctor -- --quick
+      - run: npm run smoke
+      - run: npm run record -- --film hatchling --scale 0.5 --workers 2 --no-audio
+      - run: npx tsx scripts/review.ts film out/hatchling.mp4 --at 2,10,18

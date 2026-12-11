@@ -1,0 +1,8 @@
+# LF everywhere, Windows checkouts included: the scripts and tests read these files byte for byte
+* text=auto eol=lf
+*.jpg binary
+*.png binary
+*.gif binary
+*.mp4 binary
+*.wav binary
+*.woff2 binary

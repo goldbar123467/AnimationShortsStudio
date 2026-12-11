@@ -135,7 +135,7 @@ def main():
     k = Kokoro(os.path.join(kdir, "kokoro-q8.onnx"), os.path.join(kdir, "voices.npz"))
     os.makedirs(out_dir, exist_ok=True)
     voiced = {}
-    for line in json.load(open(lines_path)):
+    for line in json.load(open(lines_path, encoding="utf-8")):
         spoken = line.get("say") or line["text"]
         # a child's voice: spoken slower, then played faster by the same ratio, so it is higher and as quick as asked
         ratio = 2 ** (line.get("pitch", 0) / 12)
@@ -171,7 +171,7 @@ def main():
         sf.write(os.path.join(out_dir, f"{line['id']}.wav"), clip, sr)
         voiced[line["id"]] = {"dur": round(len(clip) / sr, 3), "words": words}
         print(f"{line['id']:>4} {line['voice']:<10} {len(clip) / sr:5.2f} s  {line['text']}")
-    with open(voiced_path, "w") as f:
+    with open(voiced_path, "w", encoding="utf-8") as f:
         json.dump(voiced, f, indent=1)
     print(f"{len(voiced)} lines, {sum(v['dur'] for v in voiced.values()):.1f} s of speech -> {voiced_path}")
 

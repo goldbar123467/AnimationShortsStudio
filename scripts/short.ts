@@ -2,12 +2,13 @@
  * Make a story short: from its lines to an MP4 with voices, music and sound gags. A short is a film in films/ made
  * with `defineShort` (src/shorts). Each step's files go to out/shorts/<id>/.
  *
- *   npm run short -- setup                 once: the Kokoro voice model and a Python for it (scripts/shorts/fetch-voice.sh)
+ *   npm run short -- setup                 once: the Kokoro voice model and a Python for it (scripts/shorts/kokoro.ts)
  *   npm run short -- new <id>              a new short in films/<id>.ts from a template, and its empty voiced file
  *   npm run short -- list                  the shorts, their length and lines
  *   npm run short -- voice <id>            every line spoken by Kokoro (a WAV a line) and each word's time into
  *                                          films/voiced/<id>.json, which times the film; again after any line changes
- *   npm run short -- render <id>           the frames, 720×1280 at 30 fps (npm run record, no sound)
+ *   npm run short -- render <id>           the frames, 720×1280 at 30 fps (npm run record, no sound); --scale 1.5 for
+ *                                          1080×1920, and record's --gpu, --workers, --encoder, --fps, --gfx, --burn
  *   npm run short -- mix <id>              the voices, music and effects (scripts/shorts/mix.py) under the frames:
  *                                          out/shorts/<id>.mp4 at -14 LUFS
  *   npm run short -- all <id>              voice, render, mix
@@ -15,35 +16,37 @@
  *                                          and its loudness: the check after a render
  *   npm run short -- lines|timeline <id>   what the voice reads / what the mix reads, as JSON
  *
- * The voice and the mix run in the Python fetch-voice.sh sets up (KOKORO_DIR, default ~/.cache/shorts-kokoro).
+ * The voice and the mix run in the Python `setup` makes (KOKORO_DIR, default ~/.cache/shorts-kokoro).
  * `--url http://localhost:5173` renders through a running dev server. Never edit src/ or films/ while a render runs.
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { homedir } from 'node:os';
 import { isShort, type ShortFilm } from '../src/shorts/short';
 import { loadFilms } from './lib/films';
+import { KOKORO, kokoroReady, setupKokoro, venvPython } from './shorts/kokoro';
 
 const [cmd, id] = process.argv.slice(2);
-const KOKORO = process.env.KOKORO_DIR ?? `${homedir()}/.cache/shorts-kokoro`;
-const py = `${KOKORO}/venv/bin/python`;
+const py = venvPython();
 const argOf = (name: string, def: string) => {
   const i = process.argv.indexOf(`--${name}`);
   return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : def;
 };
 const run = (bin: string, args: string[]) => execFileSync(bin, args, { stdio: 'inherit' });
+// another of the scripts, in this Node with tsx: no npx, which Windows only starts through a shell
+const script = (file: string, args: string[]) => spawnSync(process.execPath, ['--import', 'tsx', file, ...args], { stdio: 'inherit' });
 const needKokoro = () => {
-  if (!existsSync(py)) throw new Error(`no Kokoro in ${KOKORO}: run npm run short -- setup`);
+  if (!kokoroReady()) throw new Error(`no Kokoro in ${KOKORO}: run npm run short -- setup`);
 };
+// the recorder's options a render passes on
+const RENDER_FLAGS = ['url', 'scale', 'fps', 'gfx', 'gpu', 'workers', 'encoder', 'seed'];
 
 if (cmd === 'setup') {
-  run('bash', ['scripts/shorts/fetch-voice.sh', KOKORO]);
+  setupKokoro(id ?? KOKORO);
   process.exit(0);
 }
 if (cmd === 'new') {
   if (!id || !/^[a-z0-9][a-z0-9-]*$/.test(id)) throw new Error('usage: npm run short -- new <id> (lowercase letters, digits, dashes)');
-  run('npx', ['tsx', 'scripts/new-film.ts', id, '--story']);
-  process.exit(0);
+  process.exit(script('scripts/new-film.ts', [id, '--story']).status ?? 1);
 }
 
 const shorts = (await loadFilms()).filter(isShort) as ShortFilm[];
@@ -76,7 +79,7 @@ function voice(): void {
   needKokoro();
   const file = lines();
   mkdirSync('films/voiced', { recursive: true });
-  run(py, ['-I', 'scripts/shorts/voice.py', file, `${dir}/voice`, `films/voiced/${short!.id}.json`, '--kokoro', KOKORO]);
+  run(py, ['-I', '-X', 'utf8', 'scripts/shorts/voice.py', file, `${dir}/voice`, `films/voiced/${short!.id}.json`, '--kokoro', KOKORO]);
 }
 
 function timeline(): string {
@@ -89,14 +92,16 @@ function timeline(): string {
 }
 
 function render(): void {
-  run('npx', ['tsx', 'scripts/record.ts', '--film', short!.id, '--no-audio', '--out', dir, ...(process.argv.includes('--url') ? ['--url', argOf('url', '')] : []), ...(process.argv.includes('--burn') ? ['--burn'] : [])]);
+  const pass = RENDER_FLAGS.flatMap((f) => (process.argv.includes(`--${f}`) ? [`--${f}`, argOf(f, '')] : []));
+  const r = script('scripts/record.ts', ['--film', short!.id, '--no-audio', '--out', dir, ...pass, ...(process.argv.includes('--burn') ? ['--burn'] : [])]);
+  if (r.status !== 0) throw new Error('render failed');
 }
 
 function mix(): void {
   needKokoro();
   const t = timeline();
   const wav = `${dir}/mix.wav`;
-  run(py, ['-I', 'scripts/shorts/mix.py', t, `${dir}/voice`, wav]);
+  run(py, ['-I', '-X', 'utf8', 'scripts/shorts/mix.py', t, `${dir}/voice`, wav]);
   const video = `${dir}/${short!.id}.mp4`;
   if (!existsSync(video)) throw new Error(`no frames yet: npm run short -- render ${short!.id}`);
   const out = `out/shorts/${short!.id}.mp4`;
@@ -115,7 +120,7 @@ function sheet(): void {
   const out = `out/shorts/${short!.id}-sheet.jpg`;
   run('ffmpeg', ['-y', '-loglevel', 'error', '-i', film, '-vf', `fps=1,scale=180:-1,tile=${cols}x${rows}`, '-frames:v', '1', out]);
   console.log(`${out} · ${Math.ceil(dur)} frames, a second apart, ${cols} a row`);
-  run('npx', ['tsx', 'scripts/review.ts', 'sound', film, '--out', `out/shorts/${short!.id}-wave.png`]);
+  if (script('scripts/review.ts', ['sound', film, '--out', `out/shorts/${short!.id}-wave.png`]).status !== 0) throw new Error('the sound check failed');
 }
 
 try {
@@ -128,7 +133,7 @@ try {
   else if (cmd === 'all') {
     voice();
     // the voices just changed: the plan's times come from them, so render and mix in a fresh process
-    const again = (step: string) => spawnSync('npx', ['tsx', 'scripts/short.ts', step, short.id, ...process.argv.slice(4)], { stdio: 'inherit' });
+    const again = (step: string) => script('scripts/short.ts', [step, short.id, ...process.argv.slice(4)]);
     if (again('render').status !== 0) throw new Error('render failed');
     if (again('mix').status !== 0) throw new Error('mix failed');
   } else throw new Error(`unknown step '${cmd}'`);

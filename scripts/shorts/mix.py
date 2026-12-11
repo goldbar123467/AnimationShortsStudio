@@ -947,7 +947,7 @@ def reverb(x, wet=0.16, length=1.1):
 def main():
     if len(sys.argv) != 4:
         sys.exit(__doc__)
-    tl = json.load(open(sys.argv[1]))
+    tl = json.load(open(sys.argv[1], encoding="utf-8"))
     voice_dir, out_path = sys.argv[2], sys.argv[3]
     n = int((tl["dur"] + 0.5) * SR)
     voice, music, fx = np.zeros(n), np.zeros(n), np.zeros(n)
