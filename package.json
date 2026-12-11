@@ -12,7 +12,8 @@
     "new": "tsx scripts/new-film.ts",
     "record": "tsx scripts/record.ts",
     "review": "tsx scripts/review.ts",
-    "shots": "tsx scripts/shots.ts"
+    "shots": "tsx scripts/shots.ts",
+    "smoke": "tsx scripts/smoke.ts"
   },
   "dependencies": {
     "@fontsource/pixelify-sans": "^5.3.1",

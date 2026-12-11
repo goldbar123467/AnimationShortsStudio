@@ -284,8 +284,13 @@ export async function openStudio(def: FilmDef): Promise<void> {
   const pickGround = (e: MouseEvent) => {
     const r = gl.domElement.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), dcam);
-    const hit = ray.intersectObject(film.stage.group, true)[0];
-    if (!hit) return;
+    // solid ground only: not snow or stars (points), not the sky's dome (seen from inside), nothing under the lens
+    const hit = ray.intersectObject(film.stage.group, true).find((x) => {
+      const o = x.object as THREE.Mesh;
+      const m = (Array.isArray(o.material) ? o.material[0] : o.material) as THREE.Material | undefined;
+      return o.isMesh && x.distance > 0.3 && m?.side !== THREE.BackSide && !(m?.transparent && m.opacity < 0.5);
+    });
+    if (!hit) return toast('Nothing solid there');
     const p = hit.point;
     picked.position.set(p.x, p.y + 0.3, p.z);
     picked.visible = true;
@@ -382,22 +387,38 @@ export async function openStudio(def: FilmDef): Promise<void> {
     h('div.hint', null, 'Click one to look at it.'),
     actorList,
   );
+  /** The actors list: built once, its rows' places and visibility updated in place (a rebuild would eat clicks). */
+  const actorRows = new Map<string, { row: HTMLElement; at: HTMLElement }>();
   const drawActors = () => {
-    actorList.replaceChildren(
-      ...film.actorPlaces().map((a) =>
-        h(
-          `div.actor${a.visible ? '' : '.off'}`,
-          {
-            onclick: () => {
-              orbit.at.set(a.x, 1.2, a.z);
-              orbit.dist = Math.min(orbit.dist, 9);
+    const places = film.actorPlaces();
+    if (actorRows.size !== places.length || places.some((p) => !actorRows.has(p.id))) {
+      actorRows.clear();
+      actorList.replaceChildren(
+        ...places.map((a) => {
+          const at = h('span');
+          const row = h(
+            'div.actor',
+            {
+              onclick: () => {
+                const p = film.actorPlaces().find((x) => x.id === a.id);
+                if (!p) return;
+                orbit.at.set(p.x, p.y + 1.2, p.z);
+                orbit.dist = Math.min(orbit.dist, 9);
+              },
             },
-          },
-          h('span', null, a.id),
-          h('span', null, `${r2(a.x)}, ${r2(a.z)}`),
-        ),
-      ),
-    );
+            h('span', null, a.id),
+            at,
+          );
+          actorRows.set(a.id, { row, at });
+          return row;
+        }),
+      );
+    }
+    for (const a of places) {
+      const r = actorRows.get(a.id)!;
+      r.at.textContent = `${r2(a.x)}, ${r2(a.z)}`;
+      r.row.classList.toggle('off', !a.visible);
+    }
   };
   const movesMount = h('div');
   const rigMount = h('div.rig-ed');

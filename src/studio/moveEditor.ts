@@ -41,8 +41,6 @@ export function openMoveEditor(ctx: PoseEditorCtx, mount: HTMLElement): { show(o
   panel.className = 'pose-ed';
   panel.style.display = 'none';
   mount.append(panel);
-  // the panel's keys are its own, not the Studio's
-  panel.addEventListener('keydown', (e) => e.stopPropagation());
 
   let key = 0;
   let u = 0;

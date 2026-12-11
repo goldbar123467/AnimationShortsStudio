@@ -162,7 +162,7 @@ npm run review -- cuts the-glade
 | `poster <film>` | a full-size frame for an upload's thumbnail |
 | `gif out/x.mp4 --from 10 --to 14` | a looping GIF of a stretch |
 
-`npm test` checks every film without a browser, builds every model and set in Node, and tests the clock, the rig and the sound kit.
+`npm test` checks every film without a browser, builds every model and set in Node, and tests the clock, the rig and the sound kit. `npm run smoke` drives the Studio on every film in headless Chromium, every key and the director's mouse actions, and fails on any page error.
 
 ## What's in it
 
@@ -184,7 +184,7 @@ npm run review -- cuts the-glade
 | `src/sets/`, `src/props/` | sets, the biome builder, props |
 | `src/world/`, `src/fx/` | voxels and the texture atlas; particles, effects, the synth, the color grade |
 | `src/studio/` | the Studio, the film list and galleries |
-| `scripts/` | `record`, `review`, `new`, `shots` |
+| `scripts/` | `record`, `review`, `new`, `shots`, `smoke` |
 | `tests/` | vitest |
 
 ## Where it came from
