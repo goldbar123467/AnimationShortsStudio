@@ -30,11 +30,15 @@ try {
     await key('Space', 1200);
     await key('Space');
     for (const k of ['Period', 'Comma', 'Shift+Period', 'KeyN', 'KeyN', 'Shift+KeyN', 'BracketRight', 'BracketLeft', 'End', 'Home', 'KeyG', 'KeyB']) await key(k, 120);
-    const tl = await page.$('.tl');
-    const b = await tl.boundingBox();
+    const box = async (sel: string) => {
+      const r = await page.locator(sel).first().boundingBox();
+      if (!r) throw new Error(`${film}: no ${sel} on the page`);
+      return r;
+    };
+    const b = await box('.tl');
     await page.mouse.click(b.x + b.width * 0.6, b.y + 30);
     await key('KeyD', 400);
-    const v = await (await page.$('.view')).boundingBox();
+    const v = await box('.view');
     await page.mouse.move(v.x + v.width / 2, v.y + v.height / 2);
     await page.mouse.down();
     await page.mouse.move(v.x + v.width / 2 + 80, v.y + v.height / 2 + 30);

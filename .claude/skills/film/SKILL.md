@@ -24,7 +24,7 @@ The format is [docs/film-format.md](../../../docs/film-format.md). The three fil
 
 ## 3. Render and review
 
-1. `npm run record -- --film <id>` in the background.
+1. `npm run record -- --film <id>` in the background. It draws on the graphics card when there is one and splits the frames between workers; `npm run doctor` says which, and [docs/rendering.md](../../../docs/rendering.md) has the flags. A film's look must come only from its script, the seed and the frame (never `Date.now()`, never state left by drawing), or the workers' stretches won't meet.
 2. `npm run review -- film out/<id>.mp4 --at …` for frames out of it, `npm run review -- sound out/<id>.mp4` for its loudness.
 3. Give the owner the MP4 and a sheet, and say what changed between passes.
 

@@ -37,7 +37,7 @@ Then open http://localhost:5173. You get the list of films, each with a thumbnai
 
 ![The film list](docs/img/films.jpg)
 
-Node 20.19 or newer. Rendering MP4s also needs `ffmpeg` on your PATH and Playwright's Chromium (`npm i -D playwright` and `npx playwright install chromium`).
+Node 20.19 or newer, on Windows or Linux (a Mac should work too; nobody has tried it). Rendering MP4s also needs `ffmpeg` on your PATH and Playwright's Chromium (`npx playwright install chromium`). `npm run doctor` checks all of it and says what is missing. Setting up a Windows PC with an NVIDIA card: [docs/rendering.md](docs/rendering.md).
 
 ## A film is a file
 
@@ -167,7 +167,9 @@ Keep shorts about real people in `films/private/`. Git ignores it and the Studio
 npm run record -- --film the-glade
 ```
 
-That writes `out/the-glade.mp4` at the film's shape (1280×720, or 720×1280 for a Short). The Studio runs in headless Chromium and is stepped one frame at a time, so a slow software renderer still gives a smooth film. Then the film plays once in real time with its sound on; that is recorded, brought to -16 LUFS and laid under the frames.
+That writes `out/the-glade.mp4` at the film's shape (1280×720, or 720×1280 for a Short). The Studio runs in headless Chromium and is stepped one frame at a time, so a slow renderer still gives a smooth film. Then the film plays once in real time with its sound on; that is recorded, brought to -16 LUFS and laid under the frames.
+
+Chromium draws on the graphics card when one answers (Direct3D 11 on Windows, Vulkan on Linux, Metal on a Mac) and in software otherwise. The frames are split between workers, each its own Chromium that skips ahead to its stretch. Random numbers are seeded by the frame, so the stretches meet without a seam: a render with four workers is byte for byte the render with one. On an NVIDIA card ffmpeg encodes with NVENC.
 
 | Flag | |
 |---|---|
@@ -178,8 +180,11 @@ That writes `out/the-glade.mp4` at the film's shape (1280×720, or 720×1280 for
 | `--sound-only` | redo the sound over frames already rendered |
 | `--resume 300` | keep frames before 300 and render on from there |
 | `--from 10 --to 20` | a stretch |
+| `--gpu auto` | `on`: the card or fail; `off`: software only |
+| `--workers 3` | how many Chromiums share the frames (by default one a CPU thread in software, one per two on a card; at most 6) |
+| `--encoder auto` | `nvenc` or `x264` |
 
-On a 4-core machine with no GPU it renders about 12 seconds of film a minute, and the sound pass then takes the film's own length. Frames stay in `out/<id>-frames/` until you delete them.
+In software on a 4-thread machine with no graphics card, one worker renders about 14 seconds of film a minute and four render about 45; a card is faster, and `npm run doctor` times this machine. The sound pass then takes the film's own length. Frames stay in `out/<id>-frames/` until you delete them.
 
 ## Reviewing
 
@@ -230,7 +235,7 @@ npm run review -- cuts the-glade
 | `src/sets/`, `src/props/` | sets, the biome builder, props |
 | `src/world/`, `src/fx/` | voxels and the texture atlas; particles, effects, the synth, the color grade |
 | `src/studio/` | the Studio, the film list and galleries |
-| `scripts/` | `record`, `review`, `short`, `new`, `shots`, `smoke`; `scripts/shorts/` the voice and the mix (Python) |
+| `scripts/` | `record`, `review`, `short`, `new`, `shots`, `smoke`, `doctor`; `scripts/shorts/` the voice setup and the voice and mix (Python) |
 | `tests/` | vitest |
 
 ## Where it came from

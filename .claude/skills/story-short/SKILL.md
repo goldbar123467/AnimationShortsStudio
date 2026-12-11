@@ -9,7 +9,7 @@ The format is [docs/story-shorts.md](../../../docs/story-shorts.md); `films/home
 
 ## 1. Set up (once a machine)
 
-`npm run short -- setup` fetches Kokoro and makes its Python (`~/.cache/shorts-kokoro`). Check `ffmpeg -version` and that Playwright's Chromium launches (`npm run review -- check` needs neither; `stills` needs the browser).
+`npm run short -- setup` fetches Kokoro and makes its Python (`~/.cache/shorts-kokoro`). `npm run doctor -- --quick` checks ffmpeg, Playwright's Chromium, the graphics card and the voice, and says what is missing (`npm run review -- check` needs none of them; `stills` needs the browser).
 
 ## 2. Write it
 
@@ -28,7 +28,7 @@ The format is [docs/story-shorts.md](../../../docs/story-shorts.md); `films/home
 
 ## 4. Make it
 
-1. `npm run short -- all <id>` in the background (render about 2 minutes for 20 s, then the mix).
+1. `npm run short -- all <id>` in the background (a 20 s short's frames take about 30 s in software with 4 workers, less on a graphics card; then the mix). `--scale 1.5` renders 1080×1920.
 2. `npm run short -- sheet <id>`: read `out/shorts/<id>-sheet.jpg` frame by frame against the lines, and the loudness it prints: no silent second the short doesn't mean, nothing over -1 dB.
 3. Give the owner `out/shorts/<id>.mp4` and the sheet, and say what changed between passes.
 

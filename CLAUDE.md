@@ -23,8 +23,9 @@ Every change that shows on screen is checked with images before it is called don
 
 ## Rules
 
-- Never edit `src/` or `films/` while a render, review or smoke run is going: the dev server reloads the page mid-run.
-- Renders take minutes (about 12 s of film a minute on 4 cores with no GPU, then the sound): run them in the background.
+- Never edit `src/` or `films/` while a render, review or smoke run is going: a page opened mid-edit (a worker, a still) gets half a change, and `--url` to a running `npm run dev` reloads the page under the render.
+- Renders take a minute or more (in software about 45 s of film a minute on 4 threads with 4 workers; on a graphics card `npm run doctor` times this machine), then a film's sound plays through in real time: run them in the background.
+- A render's frames depend only on the film, the seed and the frame's number (`seedRandom`, `src/util/rng.ts`): never let a film's look depend on wall-clock time or on what was drawn before. A render split between workers must be byte for byte the render with one.
 - Shorts and films about real people (classmates, teachers, family) go in `films/private/`, which git ignores. Never commit a real person's name or likeness to `films/`, `src/` or the docs: this repository is public.
 - Numbers in a film come from its voices and lines: time cuts and stamps with `line.word(...)` and `lineTime(...)`, not by hand, so a changed line keeps its cuts.
 - The repository's text is plain: no emoji, no marketing words. Comments say why, not what.
@@ -39,7 +40,8 @@ Every change that shows on screen is checked with images before it is called don
 | `npm run short -- setup` | Once: the Kokoro voice model and its Python |
 | `npm run short -- new <id>` | A new story short from a template |
 | `npm run short -- voice\|render\|mix\|all\|sheet <id>` | Make a short: voices, frames, sound, the MP4, the check sheet |
-| `npm run record -- --film <id>` | A film's MP4 with its sound |
+| `npm run record -- --film <id>` | A film's MP4 with its sound (`--gpu`, `--workers`, `--encoder`, `--scale`: [docs/rendering.md](docs/rendering.md)) |
+| `npm run doctor` | What this machine renders with (the graphics card, NVENC, ffmpeg, Chromium, the voice), what is missing, and frames timed on the card and in software |
 | `npm run review -- check\|shots\|cuts\|stills\|bench\|film\|sound\|srt\|poster\|gif` | Look at a film without rendering it, or at a render |
 | `npm test`, `npm run typecheck`, `npm run smoke` | Checks |
 

@@ -2,6 +2,9 @@
  * `window.__studio`: what `npm run record` and `npm run review` drive in headless Chromium. A frame on, drawn with
  * its overlay, as a JPEG; a seek; a frame's cost; the camera and an actor as they stand; and the sound pass, which
  * plays a second copy of the film in real time with its sound on and nothing drawn, recording what it plays.
+ *
+ * In a render every step reseeds Math.random from its number, so frame n is the same whether a page drew the n - 1
+ * frames before it or skipped them: the recorder's workers each skip to their stretch and meet without a seam.
  */
 import * as THREE from 'three';
 import type { Film } from '../engine/Film';
@@ -15,9 +18,23 @@ export interface HookCtx {
   /** A fresh copy of the film on its own sets (the sound pass's). */
   make(sound: boolean): Film;
   gl: THREE.WebGLRenderer;
+  /** A render's seed: restarts Math.random for step `i` (see `seedRandom`). */
+  reseed?: (i: number) => void;
 }
 
 export function installHook(c: HookCtx): void {
+  // steps taken since the page opened: the n-th step is reseeded from n
+  let steps = 0;
+  const step = (dt: number) => {
+    c.reseed?.(++steps);
+    c.film().step(dt);
+  };
+  /** Step `dt` and draw the frame with its overlay; a JPEG data URL. */
+  const frame = (dt: number, quality = 0.92): string => {
+    if (c.film().t > 0 || dt > 0) step(dt);
+    c.draw();
+    return c.composite().toDataURL('image/jpeg', quality);
+  };
   // what the film plays, by name, and the beds it starts (a sound pass's review)
   const heard: Record<string, number> = {};
   const bedsStarted: string[] = [];
@@ -50,15 +67,15 @@ export function installHook(c: HookCtx): void {
     },
     seek: c.seek,
     /** Step `dt` and draw the frame with its overlay; a JPEG data URL. */
-    frame(dt: number, quality = 0.92): string {
-      const f = c.film();
-      if (f.t > 0 || dt > 0) f.step(dt);
-      c.draw();
-      return c.composite().toDataURL('image/jpeg', quality);
+    frame,
+    /** `frame`, with the story time it reached: the recorder's one call a frame. */
+    next(dt: number, quality = 0.92): { jpeg: string; t: number } {
+      const jpeg = frame(dt, quality);
+      return { jpeg, t: c.film().t };
     },
-    /** `n` steps of `dt` with nothing drawn: a resumed render reaches its frame's time exactly. */
+    /** `n` steps of `dt` with nothing drawn: a resumed render, or a worker's stretch, reaches its frame exactly. */
     skip(n: number, dt: number): void {
-      for (let i = 0; i < n; i++) c.film().step(dt);
+      for (let i = 0; i < n; i++) step(dt);
     },
     /** The sounds played and the beds started since the page opened. */
     heard(): { sounds: Record<string, number>; beds: string[] } {

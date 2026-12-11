@@ -20,6 +20,7 @@ import { MercModel } from '../cast/MercModel';
 import { TANEK_CLIPS } from '../cast/tanekClips';
 import { compile, newPose, restPose, sampleClip, scalarAt } from '../anim/clip';
 import { h } from '../util/dom';
+import { seedRandom } from '../util/rng';
 import { STUDIO_CSS } from './css';
 import { plainRoom } from './stage';
 import { timeline } from './timeline';
@@ -55,7 +56,8 @@ export async function openStudio(def: FilmDef): Promise<void> {
   document.head.append(h('style', null, STUDIO_CSS));
   await fontsReady();
 
-  // ---- the film, its sets built once and kept across seeks
+  // ---- the film, its sets built once and kept across seeks; a render's random numbers come from a seed
+  const reseed = rec ? seedRandom(Number(params.get('seed')) || 1) : undefined;
   const parts: FilmParts = def.build(quality);
   let sound = false;
   let film = new Film(def, { quality, sound }, parts);
@@ -711,8 +713,11 @@ export async function openStudio(def: FilmDef): Promise<void> {
   const cctx = comp.getContext('2d')!;
   /** The frame as a render has it: the scene, the overlay, a burn-in if asked. */
   const composite = (): HTMLCanvasElement => {
-    comp.width = gl.domElement.width;
-    comp.height = gl.domElement.height;
+    // a resize clears the canvas and drops its buffer: only when the frame's size changes
+    if (comp.width !== gl.domElement.width || comp.height !== gl.domElement.height) {
+      comp.width = gl.domElement.width;
+      comp.height = gl.domElement.height;
+    }
     cctx.drawImage(gl.domElement, 0, 0);
     film.drawOverlay(cctx, comp.width, comp.height);
     if (burn) burnIn(cctx, comp.width, comp.height, shotAt(S, film.t), film.t);
@@ -780,7 +785,7 @@ export async function openStudio(def: FilmDef): Promise<void> {
   });
 
   // ---- the hook the recorder and the review tool drive
-  installHook({ film: () => film, seek, draw, composite, make: (snd) => new Film(def, { quality, sound: snd }, def.build(quality)), gl });
+  installHook({ film: () => film, seek, draw, composite, make: (snd) => new Film(def, { quality, sound: snd }, def.build(quality)), gl, reseed });
 
   // ---- start where the last visit left off (a reload after an edit), or at &t=
   const t0 = params.has('t') ? Number(params.get('t')) : (saved.t ?? 0);

@@ -8,7 +8,8 @@
  *   /?gallery=cast                      every model the cast can build, with its spec
  *   /?gallery=sets                      every set, with the call that builds it
  *
- * Extra: &gfx=low (the sets' low detail), &scale=1.5 (1080p frames), &burn=1 (each frame stamped with its shot and time).
+ * Extra: &gfx=low (the sets' low detail), &scale=1.5 (1080p frames), &burn=1 (each frame stamped with its shot and time),
+ * &seed=2 (with rec: a render's random numbers, 1 by default).
  */
 import * as THREE from 'three';
 import { Film } from '../engine/Film';

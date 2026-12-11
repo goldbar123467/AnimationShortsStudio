@@ -56,3 +56,16 @@ export function hash2(x: number, y: number, seed = 0): number {
   h ^= h >>> 16;
   return (h >>> 0) / 4294967296;
 }
+
+/**
+ * Math.random from `seed`, for renders: particles, sparks and idle poses come out the same in every run. The
+ * returned `reseed(i)` restarts the stream from the seed and `i`, a frame's step, so a frame depends only on its
+ * step: a render split between workers that skip ahead meets at its seams, whatever each drew before.
+ */
+export function seedRandom(seed: number): (i: number) => void {
+  let rng = new Rng(seed);
+  Math.random = () => rng.next();
+  return (i) => {
+    rng = new Rng((hash2(i, 0x5eed, seed) * 4294967296) >>> 0);
+  };
+}
