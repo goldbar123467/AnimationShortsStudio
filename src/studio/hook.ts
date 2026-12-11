@@ -7,6 +7,7 @@
  * frames before it or skipped them: the recorder's workers each skip to their stretch and meet without a seam.
  */
 import * as THREE from 'three';
+import type { Body, Box, Part, V3 } from '../engine/clips';
 import type { Film } from '../engine/Film';
 import { audio } from '../fx/Audio';
 
@@ -112,6 +113,54 @@ export function installHook(c: HookCtx): void {
       return { x: o.position.x, y: o.position.y, z: o.position.z, ry: o.rotation.y, visible: v };
     },
     /**
+     * Every actor the shot's camera sees, as boxes: a person (a jointed rig) part by part (`head`, `armR`, `legL`,
+     * `body`), a prop mesh by mesh, each with the ground's height under it. What `npm run review -- clips` judges.
+     */
+    bodies(): Body[] {
+      const film = c.film();
+      const cam = film.camera;
+      cam.updateMatrixWorld();
+      const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+      const out: Body[] = [];
+      const m = new THREE.Matrix4();
+      const aabb = new THREE.Box3();
+      for (const id of film.def.script.actors.map((a) => a.id)) {
+        const root = film.prop(id);
+        if (!root || !shown(root)) continue;
+        root.updateMatrixWorld(true);
+        const rig = root.userData.rig as Record<string, THREE.Object3D> | undefined;
+        const parts: Part[] = [];
+        root.traverse((o) => {
+          if (!(o instanceof THREE.Mesh) || !shown(o) || !solid(o.material)) return;
+          const g = o.geometry as THREE.BufferGeometry;
+          if (!g.boundingBox) g.computeBoundingBox();
+          const b = g.boundingBox!;
+          aabb.copy(b).applyMatrix4(o.matrixWorld);
+          if (!frustum.intersectsBox(aabb)) return;
+          m.copy(o.matrixWorld);
+          const e = m.elements;
+          const cols: V3[] = [
+            [e[0], e[1], e[2]],
+            [e[4], e[5], e[6]],
+            [e[8], e[9], e[10]],
+          ];
+          const size = b.getSize(new THREE.Vector3());
+          const mid = b.getCenter(new THREE.Vector3()).applyMatrix4(m);
+          const len = cols.map((v) => Math.hypot(...v) || 1);
+          const box: Box = {
+            c: [mid.x, mid.y, mid.z],
+            u: cols.map((v, i) => [v[0] / len[i], v[1] / len[i], v[2] / len[i]]) as Box['u'],
+            h: [(size.x / 2) * len[0], (size.y / 2) * len[1], (size.z / 2) * len[2]],
+          };
+          // a prop's mesh by its size in centimetres (`bars 70x5x5`), so a report says which piece
+          const cm = box.h.map((v) => Math.round(v * 200)).join('x');
+          parts.push({ name: rig ? partOf(o, rig) : `${id} ${cm}`, box, ground: film.stage.heightAt(mid.x, mid.z) });
+        });
+        if (parts.length) out.push({ id, kind: rig ? 'person' : 'prop', parts });
+      }
+      return out;
+    },
+    /**
      * The sound track: a second copy of the film run in real time with its sounds on and nothing drawn, everything it
      * plays recorded; the WebM's bytes as base64 (the recorder lays it under the frames).
      */
@@ -150,4 +199,24 @@ export function installHook(c: HookCtx): void {
       return { sound: btoa(bin), real, story };
     },
   };
+}
+
+/** Drawn: it and everything it hangs from visible. */
+function shown(o: THREE.Object3D): boolean {
+  for (let p: THREE.Object3D | null = o; p; p = p.parent) if (!p.visible) return false;
+  return true;
+}
+
+/** A surface that is there to bump into: not a glow, a faded cloud or an outline. */
+function solid(mat: THREE.Material | THREE.Material[]): boolean {
+  const m = Array.isArray(mat) ? mat[0] : mat;
+  if (m.blending === THREE.AdditiveBlending) return false;
+  return !m.transparent || m.opacity > 0.5;
+}
+
+/** Which part of a person a mesh belongs to: the first of the rig's limbs it hangs under, else the body. */
+function partOf(o: THREE.Object3D, rig: Record<string, THREE.Object3D>): string {
+  for (let p: THREE.Object3D | null = o; p; p = p.parent)
+    for (const k of ['neck', 'armL', 'armR', 'legL', 'legR'] as const) if (rig[k] === p) return k === 'neck' ? 'head' : k;
+  return 'body';
 }

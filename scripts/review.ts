@@ -9,6 +9,7 @@
  *   npm run review -- cuts the-glade                 every shot: first, middle, last frame → out/the-glade-cuts.png
  *   npm run review -- cuts the-glade --from G3 --to G5
  *   npm run review -- stills the-glade --at 2,12.5 --cols 2
+ *   npm run review -- clips homework-machine [--step 0.2] [--from 10 --to 20] [--allow a:b]   anyone into anyone, a prop or the ground
  *   npm run review -- bench the-glade --at 2,12 --gfx low      draw calls, triangles and ms a frame
  *   npm run review -- film out/the-glade.mp4 --at 3,10,20      frames out of a rendered film
  *   npm run review -- sound out/the-glade.mp4                  loudness and peak a second; silence and clipping flagged
@@ -21,6 +22,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname } from 'node:path';
+import { clipsIn, type Body, type Clip } from '../src/engine/clips';
 import { filmProblems, frameSize } from '../src/engine/define';
 import { lineTime } from '../src/engine/script';
 import { arg, dataBytes, devServer, launchBrowser, openPage } from './lib/browser';
@@ -30,7 +32,7 @@ const [cmd, target] = process.argv.slice(2);
 const EXT: Record<string, string> = { srt: 'srt', gif: 'gif' };
 const out = arg('out', `out/${(target ?? 'review').replace(/.*\//, '').replace(/\.mp4$/, '')}-${cmd}.${EXT[cmd] ?? 'png'}`);
 const cols = Number(arg('cols', '3'));
-const USAGE = 'usage: npm run review -- check | shots|cuts|stills|bench|srt|poster <film> [--at t,…] [--out f] | film <file.mp4> --at t,… | sound <file.mp4> | gif <file.mp4> --from a --to b';
+const USAGE = 'usage: npm run review -- check | shots|cuts|stills|clips|bench|srt|poster <film> [--at t,…] [--out f] | film <file.mp4> --at t,… | sound <file.mp4> | gif <file.mp4> --from a --to b';
 /** A second quieter than this is silent; a peak over `HOT_DB` is too hot, one at full scale clips. */
 const SILENT_DB = -50;
 const HOT_DB = -1;
@@ -79,6 +81,53 @@ async function stills(film: string, ts: number[], c: number): Promise<void> {
   for (const e of errors) console.error(e);
 }
 
+/**
+ * Every clip the camera sees, sampled every `step` s: people into people, into props, into the ground. Runs of the same
+ * clip are joined into one span with its deepest point; `--allow a:b` passes a pair that is meant to touch (a hug).
+ */
+async function clips(film: string): Promise<number> {
+  const def = await loadFilm(film);
+  const s = def.script;
+  const step = Number(arg('step', '0.2'));
+  const from = Number(arg('from', '0'));
+  const to = Math.min(s.dur, Number(arg('to', String(s.dur))));
+  const allowed = new Set(arg('allow', '').split(',').filter(Boolean).flatMap((p) => [p, p.split(':').reverse().join(':')]));
+  const server = await devServer(process.argv.includes('--url') ? arg('url', '') : undefined);
+  const browser = await launchBrowser();
+  const errors: string[] = [];
+  const spans: (Clip & { from: number; to: number })[] = [];
+  const open = new Map<string, Clip & { from: number; to: number }>();
+  try {
+    const page = await openPage(browser, server.url, `film=${encodeURIComponent(film)}&rec=1&scale=0.5`, [1920, 1920], errors);
+    for (let t = from; t <= to + 1e-6; t += step) {
+      const bodies = (await page.evaluate(`(() => { window.__studio.seek(${Math.max(0, t - 0.1)}); window.__studio.skip(${t >= 0.1 ? 3 : 0}, 1 / 30); return window.__studio.bodies(); })()`)) as Body[];
+      for (const c of clipsIn(bodies)) {
+        if (allowed.has(`${c.a}:${c.b}`)) continue;
+        const key = `${c.kind}|${c.a}|${c.b}`;
+        const run = open.get(key);
+        if (run && t - run.to <= step * 1.6) {
+          run.to = t;
+          if (c.depth > run.depth) Object.assign(run, { depth: c.depth, parts: c.parts });
+        } else {
+          const span = { ...c, from: t, to: t };
+          spans.push(span);
+          open.set(key, span);
+        }
+      }
+    }
+  } finally {
+    await browser.close();
+    server.stop();
+  }
+  for (const e of errors) console.error(e);
+  const shotAt = (t: number) => [...s.shots].reverse().find((sh) => sh.at <= t + 1e-6)?.name ?? '';
+  const into = { ground: 'into the ground', person: 'into', prop: 'into' };
+  console.log(`${def.title}: ${spans.length ? `${spans.length} clip${spans.length > 1 ? 's' : ''}` : 'no clips'} (every ${step} s, ${mmss(from)} to ${mmss(to)})`);
+  for (const c of spans.sort((a, b) => a.from - b.from))
+    console.log(`  ${mmss(c.from)}–${mmss(c.to)}  ${shotAt(c.from).padEnd(28)} ${c.a} ${into[c.kind]}${c.kind === 'ground' ? '' : ` ${c.b}`}  ${(c.depth * 100).toFixed(0)} cm  (${c.parts})`);
+  return spans.length;
+}
+
 if (cmd === 'check') {
   let bad = 0;
   for (const f of await loadFilms()) {
@@ -87,6 +136,8 @@ if (cmd === 'check') {
     console.log(`${p.length ? 'FAIL' : 'ok  '}  ${f.id}${p.map((x) => `\n      ${x}`).join('')}`);
   }
   process.exit(bad ? 1 : 0);
+} else if (cmd === 'clips') {
+  process.exit((await clips(target)) ? 1 : 0);
 } else if (cmd === 'shots') {
   const f = await loadFilm(target);
   const s = f.script;
