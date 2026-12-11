@@ -6,7 +6,8 @@
  *   npm run short -- new <id>              a new short in films/<id>.ts from a template, and its empty voiced file
  *   npm run short -- list                  the shorts, their length and lines
  *   npm run short -- voice <id>            every line spoken by Kokoro (a WAV a line) and each word's time into
- *                                          films/voiced/<id>.json, which times the film; again after any line changes
+ *                                          films/voiced/<id>.json (films/private/voiced/ for a short in films/private/),
+ *                                          which times the film; again after any line changes
  *   npm run short -- render <id>           the frames, 720×1280 at 30 fps (npm run record, no sound); --scale 1.5 for
  *                                          1080×1920, and record's --gpu, --workers, --encoder, --fps, --gfx, --burn
  *   npm run short -- mix <id>              the voices, music and effects (scripts/shorts/mix.py) under the frames:
@@ -78,8 +79,10 @@ function lines(): string {
 function voice(): void {
   needKokoro();
   const file = lines();
-  mkdirSync('films/voiced', { recursive: true });
-  run(py, ['-I', '-X', 'utf8', 'scripts/shorts/voice.py', file, `${dir}/voice`, `films/voiced/${short!.id}.json`, '--kokoro', KOKORO]);
+  // a short about real people keeps its word times beside it in films/private/ (they hold its words, names and all)
+  const voiced = existsSync(`films/private/${short!.id}.ts`) ? 'films/private/voiced' : 'films/voiced';
+  mkdirSync(voiced, { recursive: true });
+  run(py, ['-I', '-X', 'utf8', 'scripts/shorts/voice.py', file, `${dir}/voice`, `${voiced}/${short!.id}.json`, '--kokoro', KOKORO]);
 }
 
 function timeline(): string {
