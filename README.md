@@ -1,0 +1,198 @@
+# Animation Shorts Studio
+
+Short films with blocky 3D characters. You write a film as a TypeScript file, watch and frame it in the browser, and render it to an MP4 with its sound.
+
+There are no asset files. The characters, sets, textures, sound effects and music are all generated in code.
+
+<table>
+<tr>
+<td><img src="docs/img/glade.gif" alt="The Glade: Holt walks into a glade where Wren waits by a campfire" width="100%"></td>
+<td><img src="docs/img/duel.gif" alt="Frost Duel: Tanek dashes through skeletons in a snowy pass" width="100%"></td>
+<td rowspan="2" width="24%"><img src="docs/img/hatchling.gif" alt="Hatchling: a vertical Short in which a dragon hatches on a sky island" width="100%"></td>
+</tr>
+<tr>
+<td>The Glade, 16:9</td>
+<td>Frost Duel, 2.39:1</td>
+</tr>
+</table>
+
+The three example films in `films/`, recorded with `npm run record`. The third is a vertical Short.
+
+![The Studio on The Glade: the frame, a typed line, and a timeline with a track for each actor's gestures](docs/img/studio.jpg)
+
+## Run it
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+Then open http://localhost:5173. You get the list of films, each with a thumbnail drawn from the film itself; open one to play it.
+
+![The film list](docs/img/films.jpg)
+
+Node 20.19 or newer. Rendering MP4s also needs `ffmpeg` on your PATH and Playwright's Chromium (`npm i -D playwright` and `npx playwright install chromium`).
+
+## A film is a file
+
+This is a trimmed version of what `npm run new -- my-film` writes:
+
+```ts
+import { defineFilm } from '../src/engine/define';
+import { cam, framing, shotOn, walk } from '../src/engine/frame';
+import { lineTime } from '../src/engine/script';
+import { biomeSet } from '../src/sets/biome';
+
+const F = framing('16:9');
+const shot = shotOn('set');
+const ANA = { x: -1.4, z: 0 };
+const BO = { x: 1.4, z: 0 };
+const LINES = {
+  hello: { by: 'ana', text: 'You took your time.' },
+  reply: { by: 'bo', text: 'I brought the lantern.| Didn’t I?' },
+};
+const L2 = 5.5 + lineTime(LINES.hello.text) + 0.3;
+
+export default defineFilm({
+  id: 'my-film',
+  title: 'My Film',
+  cast: {
+    ana: { person: { preset: 'rogue', look: { noHat: true, hairStyle: 'ponytail' } }, name: 'Ana', voice: 230 },
+    bo: { person: { preset: 'mage', weapon: 'none' }, name: 'Bo', voice: 150 },
+  },
+  lines: LINES,
+  script: {
+    id: 'my-film',
+    dur: L2 + 4,
+    shots: [
+      shot(0, 'S1 wide', [cam(0, [6, 4, 10], [0, 1, 0], 45), cam(5, [4, 3, 8], [0, 1.2, 0], 42)]),
+      shot(5.5, 'S2 Ana', [{ t: 5.5, ...F.single(ANA, BO, ANA, 32), fov: 32 }]),
+      shot(L2, 'S3 over Ana onto Bo', [{ t: L2, ...F.ots(ANA, BO, 34), fov: 34 }]),
+    ],
+    actors: [
+      { id: 'ana', path: [{ t: 0, x: ANA.x, z: ANA.z, face: 'bo' }], clips: [{ t: 5.7, clip: 'cs_shrug' }] },
+      { id: 'bo', path: [...walk(0.5, 5, { x: 8, z: -10 }, BO), { t: 5.2, x: BO.x, z: BO.z, face: 'ana' }], clips: [] },
+    ],
+    lines: [{ at: 5.5, id: 'hello' }, { at: L2, id: 'reply' }],
+    fx: [], sfx: [], warps: [], music: [{ at: 0, v: 0 }],
+    fades: [{ at: 0, dur: 1, to: 0 }, { at: L2 + 2.8, dur: 1.2, to: 1 }],
+  },
+  build: (quality) => ({
+    sets: { set: biomeSet('woods', quality, { size: 60, ground: () => 0, growth: { count: 120, clear: (x, z) => Math.hypot(x, z) < 10 } }) },
+  }),
+});
+```
+
+A film has a cast (people, creatures, bosses, animals, dragons, a rigged character), lines, a script of timed tracks (shots, actor paths and gestures, lines, effects, sounds, slow motion, fades, music), and a `build()` that makes its sets and props. Times are plain numbers, so a film can compute them: `lineTime(text)` is how long a line stays up, and the cuts above move when a line is edited.
+
+The whole format, field by field: [docs/film-format.md](docs/film-format.md).
+
+## The Studio
+
+Open a film and you can play it, step it a frame at a time, scrub the timeline, and slow it down. The timeline has a track for the shots, the lines, each actor's gestures, the effects and sounds, and the score. Edit the film's file and the page reloads at the same moment.
+
+**Director's view** (`D`). A free camera over the set. It shows the shot camera's path, keys and frustum, every actor's path on the ground, and every actor by name. Put the camera where you want it and press `C` to copy a camera key for the script. Double-click the ground to copy a path key at that spot. `F` composes in the film's own frame shape through the director's lens.
+
+![The director's view: the shot camera's frustum and keys, each actor's path in its own color, the actors list](docs/img/director.jpg)
+
+**Vertical Shorts.** A film can be 16:9, 9:16, square or 2.39:1. The overlay lays out for the shape: on a Short, captions sit above the bottom fifth and clear of the right edge, where phone apps put their own buttons. `G` shows those areas, the thirds and title-safe. `look: { captions: 'bold' }` gives the large outlined captions Shorts use.
+
+<p>
+<img src="docs/img/short.jpg" alt="Hatchling in the Studio at 9:16 with guides on" width="49%">
+<img src="docs/img/duel.jpg" alt="Frost Duel in the Studio at 2.39:1 during the slowed hammer slam" width="49%">
+</p>
+
+**Move and clip editors.** `M` opens the move editor on a person from the film's cast: pick any of the 142 gestures and moves, scrub through it, change any key's channels with sliders, and copy it back in the format of `src/cast/moves.ts`. `P` does the same for Tanek, the character on the jointed rig, and his 26 clips.
+
+<p>
+<img src="docs/img/moves.jpg" alt="The move editor holding Wren halfway through cs_point_up" width="49%">
+<img src="docs/img/rig.jpg" alt="The rig clip editor on Tanek's hammer slam" width="49%">
+</p>
+
+`S` plays with sound. `R` records a WebM in the browser at the size on screen, with sound if it's on; `npm run record` makes the full-size MP4. `?` lists every key.
+
+**Galleries.** The film list links to a cast gallery, every model a film can use drawn with the cast entry that makes it (click to copy), and a sets gallery.
+
+<p>
+<img src="docs/img/cast.jpg" alt="The cast gallery: people presets and their regalia" width="49%">
+<img src="docs/img/sets.jpg" alt="The sets gallery" width="49%">
+</p>
+
+## Rendering
+
+```bash
+npm run record -- --film the-glade
+```
+
+That writes `out/the-glade.mp4` at the film's shape (1280×720, or 720×1280 for a Short). The Studio runs in headless Chromium and is stepped one frame at a time, so a slow software renderer still gives a smooth film. Then the film plays once in real time with its sound on; that is recorded, brought to -16 LUFS and laid under the frames.
+
+| Flag | |
+|---|---|
+| `--scale 1.5` | 1080p (1920×1080; a Short 1080×1920) |
+| `--fps 24` | any frame rate (30 by default) |
+| `--burn` | each frame stamped with its shot name and timecode, for review |
+| `--no-audio` | frames only |
+| `--sound-only` | redo the sound over frames already rendered |
+| `--resume 300` | keep frames before 300 and render on from there |
+| `--from 10 --to 20` | a stretch |
+
+On a 4-core machine with no GPU it renders about 12 seconds of film a minute, and the sound pass then takes the film's own length. Frames stay in `out/<id>-frames/` until you delete them.
+
+## Reviewing
+
+```bash
+npm run review -- cuts the-glade
+```
+
+`npm run review -- <command>`:
+
+| Command | |
+|---|---|
+| `check` | every film's problems: tracks out of order, an actor with no cast, a line nobody says |
+| `shots <film>` | the cut list: each shot's start, length and lens, each line's time and text |
+| `cuts <film>` | each shot's first, middle and last frame on one sheet (`--from G3 --to G5` for some) |
+| `stills <film> --at 2,12.5` | any moments on one sheet |
+| `bench <film> --at 2,12` | draw calls, triangles and milliseconds a frame |
+| `film out/x.mp4 --at 3,10` | frames pulled from a rendered film |
+| `sound out/x.mp4` | loudness and peak each second, with silence and clipping flagged |
+| `srt <film>` | the lines as an SRT subtitle file |
+| `poster <film>` | a full-size frame for an upload's thumbnail |
+| `gif out/x.mp4 --from 10 --to 14` | a looping GIF of a stretch |
+
+`npm test` checks every film without a browser, builds every model and set in Node, and tests the clock, the rig and the sound kit.
+
+## What's in it
+
+- People: 4 class looks with 9 subclass regalia, 15 townsfolk, 21 armor sets at 4 tiers, 29 weapons, 53 Super items, and faces, hair, hats and colors to mix.
+- 46 creature models (elves, skeletons, zombies, spiders, war machines, tundra and fungus creatures) in up to 5 palettes, 52 bosses, 8 animals and summons, 21 dragons.
+- Tanek on a jointed rig with a mixer, crossfades, a scarf on springs and 26 clips.
+- 142 keyed gestures and moves for people.
+- 11 sets and a set builder for 7 biomes on a ground you lay out. 40 props, from lanterns to a mothership.
+- 54 synthesized sounds, 7 ambience beds, generated music with stingers and motifs, steps on four grounds.
+- Effects: slashes, shockwaves, frost, sparks, bursts, afterimages. A color grade, grain and filters.
+
+## Layout
+
+| Path | |
+|---|---|
+| `films/` | the films; any `.ts` here that exports `defineFilm()` shows up |
+| `src/engine/` | the script format and clock, the film player, the overlay, the framing helpers, sound rules |
+| `src/cast/` | models: people, gear, creatures, bosses, dragons, the rig and its clips, the keyed moves |
+| `src/sets/`, `src/props/` | sets, the biome builder, props |
+| `src/world/`, `src/fx/` | voxels and the texture atlas; particles, effects, the synth, the color grade |
+| `src/studio/` | the Studio, the film list and galleries |
+| `scripts/` | `record`, `review`, `new`, `shots` |
+| `tests/` | vitest |
+
+## Where it came from
+
+This is the cutscene studio from IMSAcraft, a browser game, taken out so films can be made without the game around it. The game's item, enemy and boss catalogs were cut down to one table (`src/cast/catalog.ts`); the rest of the engine, the models, the sets and the tools came over with small changes. The vertical and square shapes, the director's blocking tools, the galleries and the film format are new here.
+
+The blocky character mesh comes from Kenney's Blocky Characters (CC0). The caption font is Pixelify Sans (SIL Open Font License 1.1), bundled through `@fontsource/pixelify-sans`.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

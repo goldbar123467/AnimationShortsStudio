@@ -69,3 +69,13 @@ describe('the checker', () => {
     for (const want of ['shots out of order', 'first shot starts at 1', 'S1 has no camera key', 'not a number', "set 'moon'", "faces 'ghost'", "actor b has no cast entry 'b'", 'b has no path', 'fx at 9 is outside', "names actor 'zed'", 'line l2 at 1', "said by 'nobody'"]) expect(p).toContain(want);
   });
 });
+
+describe('real length', () => {
+  it('lengthens each slow-motion stretch by its speed, clipped to the film', async () => {
+    const { realLength } = await import('../scripts/lib/films');
+    expect(realLength({ dur: 10, warps: [] })).toBe(10);
+    expect(realLength({ dur: 10, warps: [{ from: 2, to: 4, speed: 0.5 }] })).toBeCloseTo(12, 6);
+    expect(realLength({ dur: 10, warps: [{ from: 8, to: 14, speed: 0.25 }] })).toBeCloseTo(16, 6);
+    expect(realLength({ dur: 10, warps: [{ from: 1, to: 3, speed: 2 }] })).toBeCloseTo(9, 6);
+  });
+});

@@ -212,7 +212,17 @@ export function shotAt(s: CutsceneScript, t: number): Shot {
   return cur;
 }
 
-/** Story time after `real` seconds of real time, through the warps. */
+/** How long a script plays in real time: its story length, with each slow-motion stretch lengthened by its speed. */
+export function realLength(s: Pick<CutsceneScript, 'dur' | 'warps'>): number {
+  let real = s.dur;
+  for (const w of s.warps) {
+    const span = Math.max(0, Math.min(s.dur, w.to) - Math.max(0, w.from));
+    real += span / w.speed - span;
+  }
+  return real;
+}
+
+/** The speed story time runs at, at `t`, through the warps. */
 export function warpSpeed(s: CutsceneScript, t: number): number {
   for (const w of s.warps) if (t >= w.from && t < w.to) return w.speed;
   return 1;

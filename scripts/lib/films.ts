@@ -19,3 +19,6 @@ export async function loadFilm(id: string): Promise<FilmDef> {
   if (!f) throw new Error(`no film '${id}' (have ${all.map((x) => x.id).join(', ')})`);
   return f;
 }
+
+
+export { realLength } from '../../src/engine/script';

@@ -19,6 +19,7 @@
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { arg, dataBytes, devServer, launchBrowser, openPage } from './lib/browser';
+import { loadFilm, realLength } from './lib/films';
 
 const film = arg('film', process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : '');
 if (!film) {
@@ -67,16 +68,17 @@ try {
   const file = `${out}/${id}.mp4`;
   let sound: string | null = null;
   if (withAudio) {
-    console.log(`sound: playing the film through in real time (${dur.toFixed(0)} s)`);
+    console.log(`sound: playing the film through in real time (${realLength((await loadFilm(film)).script).toFixed(0)} s)`);
     const pass = (await page.evaluate(`${S}.audioPass()`)) as { sound: string; real: number; story: number };
-    // the pass must run in real time, or the sound drifts off its frames
-    if (pass.real > pass.story * 1.03 + 0.5) throw new Error(`the sound pass ran slow: ${pass.story.toFixed(1)} s of film took ${pass.real.toFixed(1)} s`);
+    // the pass must run in real time, or the sound drifts off its frames; slow motion makes the film longer than its story
+    const want = realLength((await loadFilm(film)).script);
+    if (pass.real > want * 1.03 + 0.5) throw new Error(`the sound pass ran slow: ${want.toFixed(1)} s of film took ${pass.real.toFixed(1)} s`);
     sound = `${out}/${id}-sound.webm`;
     writeFileSync(sound, Buffer.from(pass.sound, 'base64'));
     const probe = spawnSync('ffmpeg', ['-hide_banner', '-i', sound, '-af', 'volumedetect', '-f', 'null', '-'], { encoding: 'utf8' });
     const peak = Number(/max_volume: (-?[\d.]+) dB/.exec(probe.stderr)?.[1] ?? -Infinity);
     if (!(peak > -60)) throw new Error(`the sound track is silent (peak ${peak} dB)`);
-    console.log(`sound: ${pass.story.toFixed(1)} s in ${pass.real.toFixed(1)} s, peak ${peak} dB`);
+    console.log(`sound: ${want.toFixed(1)} s of film in ${pass.real.toFixed(1)} s, peak ${peak} dB`);
   }
   const video = ['-framerate', String(fps), '-i', `${dir}/f%05d.jpg`];
   const audioIn = sound ? ['-i', sound] : [];

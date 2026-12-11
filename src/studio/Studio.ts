@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { Film } from '../engine/Film';
 import { filmProblems, frameSize, type FilmDef, type FilmParts } from '../engine/define';
-import { camAt, placeAt, shotAt } from '../engine/script';
+import { camAt, placeAt, realLength, shotAt } from '../engine/script';
 import { layoutOf } from '../engine/overlay';
 import { audio } from '../fx/Audio';
 import { buildCast, type CastSpec } from '../cast/cast';
@@ -94,7 +94,8 @@ export async function openStudio(def: FilmDef): Promise<void> {
     if (playing) toggle();
     seek(t);
   });
-  const shape = `${def.aspect ?? '16:9'} · ${S.dur.toFixed(1)} s · ${S.shots.length} shots · ${S.lines.length} lines · ${S.actors.length} actors`;
+  const real = realLength(S);
+  const shape = `${def.aspect ?? '16:9'} · ${S.dur.toFixed(1)} s${Math.abs(real - S.dur) > 0.05 ? ` (${real.toFixed(1)} s with slow motion)` : ''} · ${S.shots.length} shots · ${S.lines.length} lines · ${S.actors.length} actors`;
   const page = h(
     'div.studio',
     null,
@@ -399,7 +400,7 @@ export async function openStudio(def: FilmDef): Promise<void> {
     );
   };
   const movesMount = h('div');
-  const rigMount = h('div');
+  const rigMount = h('div.rig-ed');
   side.append(directorPanel, movesMount, rigMount);
 
   // ---- the move editor: a person of the film's cast in the plain room
@@ -649,6 +650,8 @@ export async function openStudio(def: FilmDef): Promise<void> {
     if (burn) burnIn(octx, fw, fh, sh, t);
     if (guides) drawGuides(octx, fw, fh);
     octx.restore();
+    // a recording in the browser takes the frame as a render has it (no guides), each frame
+    if (recording) composite();
     const c = camAt(sh, t);
     hud.textContent = `${v3(c.p)} → ${v3(c.l)}  lens ${r2(c.fov)}°`;
   };
@@ -734,7 +737,8 @@ export async function openStudio(def: FilmDef): Promise<void> {
   fit();
   if (t0 > 0) seek(t0);
   if (!rec) {
-    setMode((params.get('mode') as Mode) ?? (saved.mode === 'moves' || saved.mode === 'rig' || saved.mode === 'director' ? saved.mode : 'shot'));
+    const asked = params.get('mode') ?? saved.mode;
+    setMode(asked === 'moves' || asked === 'rig' || asked === 'director' ? asked : 'shot');
     speedBtn.textContent = `${speed}×`;
   }
   let last = performance.now();
