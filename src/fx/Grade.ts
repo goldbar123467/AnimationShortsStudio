@@ -1,5 +1,5 @@
 /**
- * The biome color grade: the scene draws to the screen
+ * A film's color grade and grain: the scene draws to the screen
  * as ever (its antialiasing and the silhouette's stencil untouched), the
  * finished frame is copied into a texture, and one full-screen triangle
  * grades it back. The copy holds the screen's own sRGB bytes, so the shader
@@ -25,6 +25,8 @@ uniform vec3 uB;
 uniform float uVignette;
 uniform float uMono;
 uniform float uAspect;
+uniform float uGrain;
+uniform float uTime;
 varying vec2 vUv;
 
 void main() {
@@ -35,6 +37,9 @@ void main() {
   c = y + (c - y) * max(1.0 - uMono, clamp((c.r - max(c.g, c.b) - ${MONO_RED_FROM.toFixed(3)}) * ${MONO_RED.toFixed(1)}, 0.0, 1.0));
   vec2 d = (vUv - 0.5) * vec2(uAspect, 1.0);
   c *= 1.0 - uVignette * clamp((dot(d, d) - ${VIGNETTE_START.toFixed(4)}) * ${VIGNETTE_RAMP.toFixed(4)}, 0.0, 1.0);
+  // grain: a new speckle each frame, strongest in the mids
+  float n = fract(sin(dot(vUv * vec2(1873.1, 4219.7) + uTime * 61.0, vec2(12.9898, 78.233))) * 43758.5453);
+  c += (n - 0.5) * uGrain * 0.16 * (1.0 - abs(y - 0.5));
   gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
 }`;
 
@@ -54,6 +59,8 @@ export class GradePass {
         uVignette: { value: 0 },
         uMono: { value: 0 },
         uAspect: { value: 1 },
+        uGrain: { value: 0 },
+        uTime: { value: 0 },
       },
       vertexShader: VERT,
       fragmentShader: FRAG,
@@ -68,8 +75,8 @@ export class GradePass {
     this.scene.add(tri);
   }
 
-  /** Draw the frame (`draw`, to the screen), then grade it in place: the biome's grade, then the player's filter. */
-  render(renderer: THREE.WebGLRenderer, g: Grade, filter: ColorFilter, draw: () => void): void {
+  /** Draw the frame (`draw`, to the screen), then grade it in place: the grade, then the filter, then grain. */
+  render(renderer: THREE.WebGLRenderer, g: Grade, filter: ColorFilter, draw: () => void, grain = 0, time = 0): void {
     draw();
     renderer.getDrawingBufferSize(this.size);
     const w = Math.max(1, Math.floor(this.size.x));
@@ -87,6 +94,8 @@ export class GradePass {
     u.uVignette.value = vignette;
     u.uMono.value = mono;
     u.uAspect.value = w / h;
+    u.uGrain.value = grain;
+    u.uTime.value = time % 100;
     const autoClear = renderer.autoClear;
     renderer.autoClear = false;
     renderer.render(this.scene, this.cam);

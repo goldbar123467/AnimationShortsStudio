@@ -68,9 +68,9 @@ export function compose(a: Affine, x: Affine): Affine {
 }
 
 // ---------------------------------------------------------------------------
-// Settings ▸ Color filter: the biome's grade alone, a player's look on top of it, or none
+// A film's filter: the grade alone, a look on top of it, or none
 
-export type ColorFilter = 'biome' | 'vivid' | 'soft' | 'mono' | 'off';
+export type ColorFilter = 'biome' | 'vivid' | 'soft' | 'mono' | 'warm' | 'cool' | 'off';
 
 /** The film filters, in order, with their labels. */
 export const COLOR_FILTERS: readonly { id: ColorFilter; name: string }[] = [
@@ -78,25 +78,23 @@ export const COLOR_FILTERS: readonly { id: ColorFilter; name: string }[] = [
   { id: 'vivid', name: 'Vivid' },
   { id: 'soft', name: 'Soft' },
   { id: 'mono', name: 'Black and white' },
+  { id: 'warm', name: 'Warm' },
+  { id: 'cool', name: 'Cool' },
   { id: 'off', name: 'Off' },
 ];
 
-/** A player's look, graded after the biome's; `mono` takes the color out (1 all of it) but danger red's (`MONO_RED`). */
+/** A look graded after the set's; `mono` takes the color out (1 all of it) but danger red's (`MONO_RED`). */
 export const FILTER_GRADES: Record<Exclude<ColorFilter, 'biome' | 'off'>, Grade & { mono: number }> = {
   vivid: { lift: [0, 0, 0], gain: [1, 1, 1], warmth: 0, saturation: 1.25, contrast: 1.06, vignette: 0.08, mono: 0 },
   soft: { lift: [0.035, 0.035, 0.04], gain: [0.97, 0.97, 0.97], warmth: 0.12, saturation: 1, contrast: 0.9, vignette: 0.1, mono: 0 },
   mono: { lift: [0, 0, 0], gain: [1, 1, 1], warmth: 0, saturation: 1, contrast: 1.12, vignette: 0.25, mono: 1 },
+  warm: { lift: [0.03, 0.012, -0.01], gain: [1.05, 1.0, 0.92], warmth: 0.6, saturation: 1.08, contrast: 1.04, vignette: 0.18, mono: 0 },
+  cool: { lift: [-0.01, 0.01, 0.04], gain: [0.94, 0.99, 1.06], warmth: -0.55, saturation: 0.95, contrast: 1.06, vignette: 0.18, mono: 0 },
 };
 
 /** In Black and white, red keeps its color past this lead over green and blue, fully by `MONO_RED`'s ramp: telegraphs, fire and lava still read, browns do not. */
 export const MONO_RED_FROM = 0.2;
 export const MONO_RED = 4;
-
-/** The player's filter from their settings: a saved choice, or the earlier Biome color switch (off, or the biome's). */
-export function filterOf(s: { colorFilter?: string; biomeColor?: boolean }): ColorFilter {
-  const f = COLOR_FILTERS.find((x) => x.id === s.colorFilter)?.id;
-  return f ?? (s.biomeColor === false ? 'off' : 'biome');
-}
 
 /** The whole map for a biome's grade under a filter: one matrix and offset, the vignettes stacked, and how much color goes. */
 export function filterMap(g: Grade, f: ColorFilter): Affine & { vignette: number; mono: number } {

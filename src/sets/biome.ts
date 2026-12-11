@@ -149,6 +149,7 @@ export function biomeSet(theme: BiomeId, quality: 'low' | 'high', plan: BiomePla
     fog,
     background: sky[1],
     air: plan.air ?? AIR[theme],
+    grade: T.grade,
     groundAt: () => plan.footing ?? FOOTING[theme],
     heightAt: (x, z) => plan.ground(x, z),
     update() {},

@@ -1,8 +1,8 @@
 /**
- * A cutscene as data: timed tracks that `Cutscene`
- * plays on its own stage. Times are story seconds from the start; a time warp
- * plays a stretch slower or faster than real time. Pure: the Studio, the
- * tests and the player read the same script.
+ * A film as data: timed tracks that `Film` plays on its sets. Times are story
+ * seconds from the start; a time warp plays a stretch slower or faster than
+ * real time. Pure: the Studio, the tests, the review tools and the player read
+ * the same script.
  */
 import type { MusicSpec, Sfx } from '../fx/Audio';
 
@@ -38,7 +38,7 @@ export interface PathKey {
   e?: 'ease' | 'linear' | 'snap' | 'cut';
 }
 
-/** A clip (the merc's), a move or emote (a hero's), or a unit's action (`swing`, `shoot`, `slam`, `cast`). */
+/** A gesture or move (a person's: `MOVES`, `cs_*`, emotes), a jointed rig's clip, or a creature's action (`swing`, `cast`, `slam`). */
 export interface ClipCue {
   t: number;
   clip: string;
@@ -47,36 +47,27 @@ export interface ClipCue {
 
 export interface ActorDef {
   id: string;
-  /**
-   * The merc, the player's hero, a unit (`enemies.csv`), a Crossroads person (`npcs.csv`, on the hero rig), a
-   * boss (`bosses.csv`'s box model) or a prop of the scene's own (a ship, a banner, a pedestal).
-   */
-  kind: 'merc' | 'hero' | 'unit' | 'npc' | 'boss' | 'prop';
-  /** A unit's `enemies.csv` row. */
-  unit?: string;
-  /** An `npcs.csv` id (its look and weapon). */
-  npc?: string;
-  /** A `bosses.csv` id. */
-  boss?: string;
-  /** A prop the scene builds (`SceneParts.props`). */
+  /** Who plays it: a key of the film's `cast` (the actor's own id if not given). */
+  cast?: string;
+  /** Or one of the film's props (`build().props`): a ship, a banner, a pedestal. */
   prop?: string;
   /** Seen only on this set. */
   set?: string;
-  /** A projection: see-through, tinted, flickering (the Star Regent's). */
+  /** A projection: see-through, tinted this color, flickering. */
   holo?: string;
   scale?: number;
   path: PathKey[];
   clips: ClipCue[];
-  /** Struck down: when, falling away from (x, z). */
+  /** Struck down: when, falling away from another actor. */
   fall?: { t: number; from: string };
   /** Not shown before / after these times. */
   from?: number;
   until?: number;
-  /** Afterimages along a dash: these times. */
+  /** Afterimages along a dash (the jointed rig's): these times. */
   ghosts?: number[];
 }
 
-/** A line (`merc_lines.csv`, `story_lines.csv`) from `at`, held `dur` s (else long enough to read it). */
+/** A line of the film's (`lines`) from `at`, held `dur` s (else long enough to read it). */
 export interface LineCue {
   at: number;
   id: string;
@@ -114,19 +105,19 @@ export interface SfxCue {
 }
 
 /**
- * the score's cues: a new spec from the next bar, a stinger on the nearest beat, the Crossroads
- * theme over the music, or silence until the next spec.
+ * The score's cues: a new spec from the next bar, a stinger on the nearest beat, a motif over the music (the default
+ * one, or its own scale degrees and lengths in eighths), or silence until the next spec.
  */
 export interface ScoreCue {
   at: number;
   spec?: MusicSpec;
   sting?: 'reveal' | 'dark';
-  motif?: boolean;
+  motif?: true | readonly (readonly [number, number])[];
   silence?: boolean;
   vol?: number;
 }
 
-/** the air's level from here (the beds of the set in play, × their own levels; 0 is silence). */
+/** The air's level from here (the beds of the set in play, × their own levels; 0 is silence). */
 export interface AirCue {
   at: number;
   vol: number;
@@ -158,19 +149,14 @@ export interface CutsceneScript {
   sfx: SfxCue[];
   warps: Warp[];
   fades: Fade[];
-  /** The music's fight intensity over time, 0–1. */
+  /** The music's intensity over time, 0–1 (it quickens and adds its beat as it rises). */
   music: { at: number; v: number }[];
   /** The score's cues, in time order. */
   score?: ScoreCue[];
   /** The air's level over time, in order. */
   air?: AirCue[];
-  /** The merc's lines before this order show his name as `???` (he names himself in it). */
-  reveal?: number;
-  /**
-   * The closing card: what the player can now do; with `choices`, its buttons (the first is Enter's), which hold the
-   * last frame until one is chosen where the scene is played to choose (the App's; the Studio ends on time).
-   */
-  end?: { at: number; text: string; choices?: { id: string; label: string }[] };
+  /** A closing card from `at`: its text centered over the last frames. */
+  end?: { at: number; text: string };
 }
 
 /** Seconds a line stays up: typed at `TYPE_CPS` letters a second, its beats (`|`) pausing it, then held to be read. */
