@@ -7,3 +7,9 @@ dist
 out/
 # shorts and films about real people: listed by the Studio, never committed
 films/private/
+# rendered films and sound, wherever they land: the owner's videos never go in the repository
+*.mp4
+*.webm
+*.mov
+*.m4a
+*.wav
