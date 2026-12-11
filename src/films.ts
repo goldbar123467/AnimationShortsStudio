@@ -15,6 +15,9 @@ export const FILMS: FilmDef[] = Object.entries(mods)
   .filter((f): f is FilmDef => !!f?.script)
   .sort((a, b) => a.title.localeCompare(b.title));
 
+/** The ids of the films in `films/private/` (the film list hides them for screenshots: `?public=1`). */
+export const PRIVATE_IDS: ReadonlySet<string> = new Set(Object.entries(mods).filter(([path, m]) => path.includes('/private/') && m.default?.script).map(([, m]) => m.default!.id));
+
 export function filmById(id: string): FilmDef | undefined {
   return FILMS.find((f) => f.id === id);
 }

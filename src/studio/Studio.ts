@@ -92,7 +92,8 @@ export async function openStudio(def: FilmDef): Promise<void> {
     seek(t);
   });
   const real = realLength(S);
-  const shape = `${def.aspect ?? '16:9'} · ${S.dur.toFixed(1)} s${Math.abs(real - S.dur) > 0.05 ? ` (${real.toFixed(1)} s with slow motion)` : ''} · ${S.shots.length} shots · ${S.lines.length} lines · ${S.actors.length} actors`;
+  const shortLines = (def as { short?: { lines: unknown[] } }).short?.lines.length;
+  const shape = `${def.aspect ?? '16:9'} · ${S.dur.toFixed(1)} s${Math.abs(real - S.dur) > 0.05 ? ` (${real.toFixed(1)} s with slow motion)` : ''} · ${S.shots.length} shots · ${shortLines ?? S.lines.length} ${shortLines !== undefined ? 'voiced lines' : 'lines'} · ${S.actors.length} actors`;
   const page = h(
     'div.studio',
     null,

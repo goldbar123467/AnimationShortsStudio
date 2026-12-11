@@ -26,7 +26,7 @@ interface Shot {
 }
 
 const SHOTS: Shot[] = [
-  { name: 'films', query: '', size: [1280, 640] },
+  { name: 'films', query: 'public=1', size: [1280, 640] },
   { name: 'studio', query: 'film=the-glade&t=12.4&mode=shot' },
   {
     name: 'director',
@@ -35,6 +35,7 @@ const SHOTS: Shot[] = [
   },
   { name: 'short', query: 'film=hatchling&t=13.9&mode=shot', then: async (p) => void (await p.keyboard.press('KeyG')) },
   { name: 'duel', query: 'film=frost-duel&t=13.1&mode=shot' },
+  { name: 'story', query: 'film=homework-machine&t=8.9&mode=shot' },
   {
     name: 'moves',
     query: 'film=the-glade&t=12&mode=moves',

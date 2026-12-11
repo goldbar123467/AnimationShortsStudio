@@ -38,12 +38,16 @@ export async function openHome(films: FilmDef[]): Promise<void> {
     const thumb = h('div.thumb', null, h('span.m', null, 'drawing…'));
     thumbs.set(f.id, thumb);
     const s = f.script;
-    const cast = Object.keys(f.cast).length;
+    const short = (f as { short?: { lines: unknown[]; voiced?: Record<string, unknown>; planned: { looks: Record<string, unknown> } } }).short;
+    const cast = short ? Object.keys(short.planned.looks).length : Object.keys(f.cast).length;
+    const talk = short
+      ? `${short.lines.length} voiced lines${Object.keys(short.voiced ?? {}).length < short.lines.length ? ' (not all voiced yet)' : ''}`
+      : `${s.lines.length} lines · ${Object.keys(f.lines ?? {}).length ? 'dialogue' : 'no dialogue'}`;
     return h(
       'a.card',
       { href: `?film=${encodeURIComponent(f.id)}` },
       thumb,
-      h('div.body', null, h('div.t', null, f.title), h('div.m', null, `${f.id} · ${f.aspect ?? '16:9'} · ${s.dur.toFixed(1)} s`), h('div.m', null, `${s.shots.length} shots · ${s.lines.length} lines · ${cast} cast · ${Object.keys(f.lines ?? {}).length ? 'dialogue' : 'no dialogue'}`)),
+      h('div.body', null, h('div.t', null, f.title), h('div.m', null, `${f.id} · ${f.aspect ?? '16:9'} · ${s.dur.toFixed(1)} s`), h('div.m', null, `${short ? 'story short · ' : ''}${s.shots.length} shots · ${cast} cast · ${talk}`)),
     );
   });
   document.body.append(

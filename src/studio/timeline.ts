@@ -8,6 +8,16 @@ import { MOVES } from '../cast/moves';
 import { TANEK_CLIPS } from '../cast/tanekClips';
 import { h } from '../util/dom';
 
+/** What a story short's plan holds that the timeline shows (`src/shorts/director.ts` ShortPlan). */
+interface ShortTracks {
+  captions: { at: number; end: number; who: string; words: { w: string }[] }[];
+  acts: Record<string, { t: number; v: string }[]>;
+  faces: Record<string, { t: number; v: string }[]>;
+  stamps: { at: number; text: string }[];
+  sounds: { at: number; name: string }[];
+  music: { at: number; track: string }[];
+}
+
 export interface Timeline {
   el: HTMLElement;
   setTime(t: number): void;
@@ -41,7 +51,38 @@ export function timeline(def: FilmDef, seek: (t: number) => void): Timeline {
       }),
     ),
   );
-  rows.push(
+  // a story short keeps its captions, acts, sounds, stamps and music in its plan
+  const plan = (def as { short?: { planned: ShortTracks } }).short?.planned;
+  if (plan) {
+    rows.push(
+      track('captions', (l) =>
+        plan.captions.forEach((c) => {
+          const text = c.words.map((w) => w.w).join(' ');
+          l.append(h('div.seg', { title: `${c.who ? `${c.who}: ` : ''}${text}  (${c.at.toFixed(2)}–${c.end.toFixed(2)} s)`, style: { left: pct(c.at), width: pct(Math.max(0.05, c.end - c.at)), background: c.who ? '#1e4a58' : '#2a3442' } }, text));
+        }),
+      ),
+    );
+    for (const [id, keys] of Object.entries(plan.acts)) {
+      if (keys.length < 2 && !(plan.faces[id]?.length > 1)) continue;
+      rows.push(
+        track(id, (l) => {
+          keys.forEach((k, i) => {
+            const to = keys[i + 1]?.t ?? S.dur;
+            l.append(h('div.seg', { title: `${id}: ${k.v}  ${k.t.toFixed(2)} s`, style: { left: pct(k.t), width: pct(Math.max(0.05, to - k.t)), background: '#3a3458' } }, k.v));
+          });
+          for (const f of plan.faces[id] ?? []) l.append(h('div.mark', { title: `${id} looks ${f.v} at ${f.t.toFixed(2)} s`, style: { left: pct(f.t), background: '#ff9ac8', top: '12px', bottom: '1px', width: '2px' } }));
+        }),
+      );
+    }
+    rows.push(
+      track('stamps · sfx', (l) => {
+        for (const st of plan.stamps) l.append(h('div.mark', { title: `stamp ${st.text}  ${st.at.toFixed(2)} s`, style: { left: pct(st.at), background: '#ffd24a' } }));
+        for (const c of plan.sounds) l.append(h('div.mark', { title: `sfx ${c.name}  ${c.at.toFixed(2)} s`, style: { left: pct(c.at), background: '#7affc0', top: '9px' } }));
+      }),
+    );
+    rows.push(track('music', (l) => plan.music.forEach((c, i) => l.append(h('div.seg', { title: `${c.track} from ${c.at.toFixed(2)} s`, style: { left: pct(c.at), width: pct((plan.music[i + 1]?.at ?? S.dur) - c.at), background: c.track === 'none' ? '#1c2430' : '#4a2a58' } }, c.track)))));
+  }
+  if (!plan) rows.push(
     track('lines', (l) =>
       S.lines.forEach((c) => {
         const text = def.lines?.[c.id]?.text ?? '';
@@ -51,7 +92,7 @@ export function timeline(def: FilmDef, seek: (t: number) => void): Timeline {
       }),
     ),
   );
-  for (const a of S.actors) {
+  for (const a of plan ? [] : S.actors) {
     if (!a.clips.length && !a.fall) continue;
     const rig = !a.prop && 'rig' in (def.cast[a.cast ?? a.id] ?? {});
     rows.push(
@@ -64,13 +105,13 @@ export function timeline(def: FilmDef, seek: (t: number) => void): Timeline {
       }),
     );
   }
-  rows.push(
+  if (!plan) rows.push(
     track('fx · sfx', (l) => {
       for (const f of S.fx) l.append(h('div.mark', { title: `fx ${f.kind}${f.actor ? ` at ${f.actor}` : ''}  ${f.at.toFixed(2)} s`, style: { left: pct(f.at), background: '#ffd24a' } }));
       for (const f of S.sfx) l.append(h('div.mark', { title: `sfx ${f.name}  ${f.at.toFixed(2)} s`, style: { left: pct(f.at), background: '#7affc0', top: '9px' } }));
     }),
   );
-  rows.push(
+  if (!plan) rows.push(
     track('score', (l) => {
       for (const c of S.score ?? []) l.append(h('div.mark', { title: `${c.spec ? 'spec ' : ''}${c.sting ? `sting ${c.sting} ` : ''}${c.motif ? 'motif ' : ''}${c.silence ? 'silence ' : ''}${c.at.toFixed(2)} s`, style: { left: pct(c.at), background: '#c080ff' } }));
       for (const c of S.music) l.append(h('div.mark', { title: `intensity ${c.v} from ${c.at} s`, style: { left: pct(c.at), background: '#ff9a5a', top: '9px', width: '2px' } }));

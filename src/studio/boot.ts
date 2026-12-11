@@ -1,7 +1,7 @@
 /**
  * Which page the URL asks for:
  *
- *   /                                   the film list
+ *   /                                   the film list (&public=1: without films/private/, for screenshots)
  *   /?film=<id>                         the Studio on a film: play, scrub, the director's view, the pose editors, Record
  *   /?film=<id>&still=<t>               one frame at t, drawn as a render draws it (the review tool's stills)
  *   /?film=<id>&rec=1                   the Studio held still for `npm run record` (window.__studio)
@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { Film } from '../engine/Film';
 import { frameSize, type FilmDef } from '../engine/define';
 import { shotAt } from '../engine/script';
-import { FILMS, filmById } from '../films';
+import { FILMS, PRIVATE_IDS, filmById } from '../films';
 import { burnIn } from './burn';
 import { fontsReady } from './fonts';
 
@@ -57,7 +57,7 @@ export async function boot(): Promise<void> {
   const id = params.get('film');
   if (!id) {
     const { openHome } = await import('./home');
-    return openHome(FILMS);
+    return openHome(params.has('public') ? FILMS.filter((f) => !PRIVATE_IDS.has(f.id)) : FILMS);
   }
   const def = filmById(id);
   if (!def) throw new Error(`no film '${id}' in films/ (have ${FILMS.map((f) => f.id).join(', ') || 'none'})`);

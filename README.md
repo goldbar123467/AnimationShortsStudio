@@ -2,13 +2,16 @@
 
 Short films with blocky 3D characters. You write a film as a TypeScript file, watch and frame it in the browser, and render it to an MP4 with its sound.
 
-There are no asset files. The characters, sets, textures, sound effects and music are all generated in code.
+Two kinds: films (any shape, any set, typed lines, a synthesized score) and story shorts (vertical story videos with real voices, word-by-word captions, stamped words and sound gags).
+
+There are no asset files. The characters, sets, textures, sound effects and music are all generated in code; the shorts' voices come from Kokoro, an open text-to-speech model.
 
 <table>
 <tr>
 <td><img src="docs/img/glade.gif" alt="The Glade: Holt walks into a glade where Wren waits by a campfire" width="100%"></td>
 <td><img src="docs/img/duel.gif" alt="Frost Duel: Tanek dashes through skeletons in a snowy pass" width="100%"></td>
-<td rowspan="2" width="24%"><img src="docs/img/hatchling.gif" alt="Hatchling: a vertical Short in which a dragon hatches on a sky island" width="100%"></td>
+<td rowspan="2" width="18%"><img src="docs/img/hatchling.gif" alt="Hatchling: a vertical film in which a dragon hatches on a sky island" width="100%"></td>
+<td rowspan="2" width="18%"><img src="docs/img/homework.gif" alt="The Homework Machine: a story short in a classroom, with voiced captions and stamped words" width="100%"></td>
 </tr>
 <tr>
 <td>The Glade, 16:9</td>
@@ -16,7 +19,7 @@ There are no asset files. The characters, sets, textures, sound effects and musi
 </tr>
 </table>
 
-The three example films in `films/`, recorded with `npm run record`. The third is a vertical Short.
+The four examples in `films/`, recorded with `npm run record` and `npm run short`. The last two are vertical; the last is a story short.
 
 ![The Studio on The Glade: the frame, a typed line, and a timeline with a track for each actor's gestures](docs/img/studio.jpg)
 
@@ -121,6 +124,43 @@ Open a film and you can play it, step it a frame at a time, scrub the timeline, 
 <img src="docs/img/sets.jpg" alt="The sets gallery" width="49%">
 </p>
 
+## Story shorts
+
+A story short is a vertical video told like the blocky-avatar story videos on Shorts and TikTok: a narrator and voiced characters, captions a few words at a time with the spoken word lit, a speaker's name tag, big words stamped over the picture, quick cuts, sound gags and music.
+
+![The Homework Machine in the Studio: a classroom, the caption with its lit word, the speaker's tag, a stamped word](docs/img/story.jpg)
+
+You write the lines and a plan on a `Director`; the timing comes from the real voices, so a stamp lands on the word it repeats:
+
+```ts
+const due = d.say('N01', { at: 0.4 });                       // 'In this school, homework was due every single day.'
+d.stamp('EVERY DAY', due.word('every'), 1.3, { y: 0.2, color: '#ff6a5a' });
+const who = d.say('T01');                                     // the teacher: 'WHO WROTE THIS?'
+d.act('teacher', 'stomp', who.at).mood('teacher', 'angry', who.at);
+d.shot('D1 who wrote this', [d.on('teacher', who.at, { dist: 1.7, side: -0.3, fov: 44 })], 0.25);
+d.sfx('slam', who.at, 0.7);
+```
+
+```bash
+npm run short -- setup
+```
+
+```bash
+npm run short -- new my-short
+```
+
+```bash
+npm run short -- all my-short
+```
+
+`setup` fetches the Kokoro-82M voice model (Apache-2.0) and its 28 English voices once, checked against their SHA-256 sums, with a Python venv to run it. `all` speaks every line (and works out when each word is heard), renders the frames at 720×1280, and mixes the voices, 52 synthesized effects and 12 music tracks under them at -14 LUFS into `out/shorts/my-short.mp4`. `npm run short -- sheet my-short` puts the finished film on one image at a frame a second, with its loudness each second:
+
+![A finished short at a frame a second](docs/img/story-sheet.jpg)
+
+People come from 78 ready looks or your own (skin, clothes, hair or a hat, glasses, a jersey, a crown to change into), with 107 acts and 17 faces; their mouths move through their words. There are 38 sets (classrooms with whiteboards that say what you write, a gym, a cafeteria, a city street, a beach, a basement, a UFO and more) and 40 props, with signs, news boards and scoreboards that carry your own words. The whole format: [docs/story-shorts.md](docs/story-shorts.md).
+
+Keep shorts about real people in `films/private/`. Git ignores it and the Studio still lists it.
+
 ## Rendering
 
 ```bash
@@ -164,6 +204,10 @@ npm run review -- cuts the-glade
 
 `npm test` checks every film without a browser, builds every model and set in Node, and tests the clock, the rig and the sound kit. `npm run smoke` drives the Studio on every film in headless Chromium, every key and the director's mouse actions, and fails on any page error.
 
+## With a coding agent
+
+`CLAUDE.md` and the skills in `.claude/skills/` (`story-short`, `film`) tell a coding agent how work goes here: write the film, run `npm test`, take stills of the middle of every shot and read them, fix what they show, render in the background, then read the finished film's sheet and its loudness before calling it done. Each tool prints the path of the image it made, so an agent can look at every step.
+
 ## What's in it
 
 - People: 4 class looks with 9 subclass regalia, 15 townsfolk, 21 armor sets at 4 tiers, 29 weapons, 53 Super items, and faces, hair, hats and colors to mix.
@@ -173,6 +217,7 @@ npm run review -- cuts the-glade
 - 11 sets and a set builder for 7 biomes on a ground you lay out. 40 props, from lanterns to a mothership.
 - 54 synthesized sounds, 7 ambience beds, generated music with stingers and motifs, steps on four grounds.
 - Effects: slashes, shockwaves, frost, sparks, bursts, afterimages. A color grade, grain and filters.
+- Story shorts: 78 looks, 107 acts, 17 faces, 38 sets, 40 props, 28 voices, 52 effects, 12 music tracks, word-timed captions, stamps, title and closing cards, an old-film flashback, a boss health bar.
 
 ## Layout
 
@@ -181,15 +226,16 @@ npm run review -- cuts the-glade
 | `films/` | the films; any `.ts` here that exports `defineFilm()` shows up |
 | `src/engine/` | the script format and clock, the film player, the overlay, the framing helpers, sound rules |
 | `src/cast/` | models: people, gear, creatures, bosses, dragons, the rig and its clips, the keyed moves |
+| `src/shorts/` | story shorts: the director, their people, captions, props, sets, `defineShort` |
 | `src/sets/`, `src/props/` | sets, the biome builder, props |
 | `src/world/`, `src/fx/` | voxels and the texture atlas; particles, effects, the synth, the color grade |
 | `src/studio/` | the Studio, the film list and galleries |
-| `scripts/` | `record`, `review`, `new`, `shots`, `smoke` |
+| `scripts/` | `record`, `review`, `short`, `new`, `shots`, `smoke`; `scripts/shorts/` the voice and the mix (Python) |
 | `tests/` | vitest |
 
 ## Where it came from
 
-This is the cutscene studio from IMSAcraft, a browser game, taken out so films can be made without the game around it. The game's item, enemy and boss catalogs were cut down to one table (`src/cast/catalog.ts`); the rest of the engine, the models, the sets and the tools came over with small changes. The vertical and square shapes, the director's blocking tools, the galleries and the film format are new here.
+This is the cutscene studio from IMSAcraft, a browser game, taken out so films can be made without the game around it, with the game's story shorts system beside it. The game's item, enemy and boss catalogs were cut down to one table (`src/cast/catalog.ts`); the rest of the engine, the models, the sets and the tools came over with small changes. The vertical and square shapes, the director's blocking tools, the galleries and the film format are new here.
 
 The blocky character mesh comes from Kenney's Blocky Characters (CC0). The caption font is Pixelify Sans (SIL Open Font License 1.1), bundled through `@fontsource/pixelify-sans`.
 
