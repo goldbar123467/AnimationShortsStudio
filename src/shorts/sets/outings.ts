@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Boxes, disposeSet, gradientSky, setLights } from '../../sets/kit';
 import type { CutSet } from '../../engine/set';
+import { surroundings } from './surroundings';
 import { AMUSE, BEACH, BEDROOM, PARK, WINTER } from './schoolPlaces';
 
 /**
@@ -146,10 +147,12 @@ export function parkSet(quality: 'low' | 'high'): CutSet {
   }
   b.add(0.5, 1.4, -0.8, 0.1, 2.8, 0.1, c('#2c3040'));
   b.add(0.5, 2.85, -0.8, 0.35, 0.3, 0.35, c('#fff6d0'));
+  // the town round the park, so a shot looking out of it still has a place in it
+  surroundings(b, { front: 20, side: 14, sideZ: [16, -14], back: -13, noFence: true });
   const solid = b.build(new THREE.MeshLambertMaterial(), quality === 'high');
   solid.receiveShadow = true;
   group.add(solid);
-  const grass = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.MeshLambertMaterial({ color: '#78c25a' }));
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), new THREE.MeshLambertMaterial({ color: '#78c25a' }));
   grass.rotation.x = -Math.PI / 2;
   grass.position.y = -0.005;
   grass.receiveShadow = true;

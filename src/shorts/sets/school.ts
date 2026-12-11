@@ -3,6 +3,7 @@ import { Boxes, disposeSet, gradientSky, setLights } from '../../sets/kit';
 import type { CutSet } from '../../engine/set';
 import { levelAt, type Key } from '../director';
 import { ARENA, BEAM, CLASS, CLUB, PLAY, ROOM, SCHOOL } from './schoolPlaces';
+import { surroundings } from './surroundings';
 
 /**
  * The school: a classroom (a whiteboard of equations, windows that go dark for the night, cue
@@ -663,10 +664,13 @@ export function playgroundSet(quality: 'low' | 'high'): CutSet {
     b.add(x, 1.2, z, 0.5, 2.4, 0.5, c('#7a5232'));
     b.add(x, 3.0, z, 2.6, 1.8, 2.6, c('#3f9a3a'));
   }
+  // the neighborhood past the fences, so a shot looking away from the school still has a place in it; the gap lets a
+  // car drive in from the side street (the films bring one in at x 1 to 4)
+  surroundings(b, { front: 8, gap: [0, 4.6], side: 11, sideZ: [4, -6] });
   const solid = b.build(new THREE.MeshLambertMaterial(), quality === 'high');
   solid.receiveShadow = true;
   group.add(solid);
-  const grass = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.MeshLambertMaterial({ color: '#78c25a' }));
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), new THREE.MeshLambertMaterial({ color: '#78c25a' }));
   grass.rotation.x = -Math.PI / 2;
   grass.position.y = -0.005;
   grass.receiveShadow = true;
