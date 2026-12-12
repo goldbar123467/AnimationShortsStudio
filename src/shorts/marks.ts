@@ -258,10 +258,11 @@ export function poseMark(g: THREE.Group, m: Mark, t: number): void {
         rot = 0.25 * side;
         break;
       case 'sparkle': {
-        const a = (i / 3) * Math.PI * 2 + 0.6;
-        x = Math.cos(a) * 0.38;
-        y = TOP - 0.05 + Math.sin(a) * 0.3;
-        z = 0.15;
+        // round the top of the head (beside it and over it), never over the face
+        const a = 0.35 + i * 1.22;
+        x = Math.cos(a) * 0.4;
+        y = TOP - 0.12 + Math.sin(a) * 0.32;
+        z = 0.1;
         const tw = 0.5 + 0.5 * Math.sin(u * 9 + i * 2.1);
         size = 0.26 * pop * (0.45 + 0.75 * tw);
         rot = u * 1.5 + i;
