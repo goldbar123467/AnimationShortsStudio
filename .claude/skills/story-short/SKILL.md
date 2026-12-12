@@ -31,9 +31,12 @@ A short is a story told in shots, not a reading over pictures. What made the dif
 - Hits hit: `d.impact(at)` on the big beat (a slam, a jam, a teleport), `d.speed(from, until)` under a chant or a rush. One or two a scene; every line an impact is no impact.
 - Color says the mood: `d.grade('night' | 'cool' | 'gloom' | 'warm' | 'dream', at)` where the story turns, `'none'` to come back.
 - Give a payoff room: a pause before it (`gap` on the line before), a sound on it, a stamp on its word, then a hold.
+- Lore is shown, never written out: no paragraph on screen for anyone to read. A rule is people obeying it (both sides turning their backs on the bridge at sunset), a history is a flashback, a power is what it does (a wisp's light pulled into an empty mark), a loss is the thing failing (marks flickering out). A chapter's name or a single word may go on screen; an explanation goes in a scene or a line.
 - Show what the line says. Someone who vanishes goes in a puff of smoke (`d.effect({ at, kind: 'poof', actor })`), not a caption over them standing there.
 - End on a button (a last look, a last word, a last joke), then the card.
 - Each place sounds like itself: the mix lays a bed of air under every set (a room's hum, a class's murmur, wind and birds outside, traffic in a town) and a swish where the place changes. A short's own sets name theirs in `air`, e.g. `air: { office: 'hum', town: 'city' }`.
+- A story's landmark and its hero props deserve real models: build them in Blender (`npm run model`, docs/story-shorts.md "Models from Blender"), look at each with `--look` before using it, and keep a private story's models beside it in `films/private/models/`.
+- A long story gets acts: `d.chapter` cards between them, a cold open before the title, flashbacks on old film (`d.oldFilm`), the same line or shot echoed when the story comes back round.
 - Each place looks lived in: outdoor sets have drifting clouds and birds (`skyLife`), the school's rooms a view out of the windows (`windowRow`), the playground and park a town round them (`surroundings`). A short's own sets use the same helpers (`src/shorts/sets/`).
 
 ## 4. Voice, then look

@@ -105,7 +105,7 @@ Time moves as you go: `d.t` is now, `say` moves it to the line's end, `at(t)` an
 | `actor(id, look, x, z, face, { scale, from, until, y })` | Someone or something on the set: a look by name, a `Look` of your own, or `'prop:<name>'`. |
 | `place`, `face`, `walk`, `hop`, `arc`, `glide`, `fly` | Moving them: at once, turning, walking, hopping, flying a curve, gliding, flying off struck. |
 | `act(id, act, at)` | A pose or motion: one of the 107 acts below. One blends into the next. |
-| `mood(id, face, at)` | Their face: `happy`, `sad`, `shock`, `smug`, `angry`, `determined`, `confused`, `laugh`, `deadpan`, `wow`, `worried`, `proud`, `sleepy`, `sweat`, `snore`, `stare`, `jaw`. |
+| `mood(id, face, at)` | Their face: `happy`, `sad`, `shock`, `smug`, `angry`, `determined`, `confused`, `laugh`, `deadpan`, `wow`, `worried`, `proud`, `sleepy`, `sweat`, `snore`, `stare`, `jaw`, `evil` (glowing violet eyes, a crooked grin). |
 | `hat(id, hat, at)` | Change hats (one of their look's `spare`): a crown, a promotion. |
 | `useSet(name)` | The set the next shots are on. |
 | `shot(name, keys, shake, { move })` | A shot from its first key's time. The name's first word is its id. A camera that stands still is given a move: a slow `push` in (the default), a `pull` out to the framing, a `drift` sideways, or `hold`; with a faint handheld sway. |
@@ -117,7 +117,9 @@ Time moves as you go: `d.t` is now, `say` moves it to the line's end, `at(t)` an
 | `ots(from, to, t, { fov, back, side, h, sy })` | A camera key over `from`'s shoulder onto `to`'s face. |
 | `wipe(at, kind, dur, color)` | A wipe over a cut to another place: `iris` (a closing circle) or `swipe` (a slanted panel across). |
 | `stamp(text, at, dur, { color, y, size })` | Big outlined words popping in over the picture. |
-| `mark(id, kind, at, dur, { side, sound })` | A reaction mark by someone's head, with its sound: `exclaim` (!), `question` (?), `anger` (a vein), `sweat` (a drop), `sparkle`, `hearts`, `zzz`, `idea` (a bulb), `dizzy` (stars round the head), `gloom` (lines down the face), `notes`. It stays readable on someone far off. |
+| `mark(id, kind, at, dur, { side, sound })` | A reaction mark by someone's head, with its sound: `exclaim` (!), `question` (?), `anger` (a vein), `sweat` (a drop), `sparkle`, `hearts`, `zzz`, `idea` (a bulb), `dizzy` (stars round the head), `gloom` (lines down the face), `notes`. It stays readable on someone far off. `sigil` is a symbol of the short's own (`draw` paints it on a square canvas), glowing past a hand (`on: 'handR'`) or over the head: a side's mark, a spell's rune. |
+| `hold(id, prop, from, until, { hand, at, rot, scale })` | A prop in someone's hand (a staff, a phone, a trophy), placed from the hand's middle in the arm's own space. |
+| `chapter(at, dur, num, name, color)` | A chapter's card: a small spaced line over the chapter's name, the picture dimmed behind. For a short long enough to have acts. |
 | `impact(at, { dur, color, shake, sound })` | A hit: a white flash, focus lines in from the edges, the camera jolted, a smack. |
 | `speed(from, until, color)` | Speed lines streaming in from the edges: a rush, a chant, a big moment. |
 | `grade(kind, at, fade)` | The picture's color from `at`, crossfading: `warm`, `cool`, `night`, `dream`, `gloom` (grey and low), `hot`, `gold`, or `none`. |
@@ -150,7 +152,7 @@ Or your own:
 const JAMIE: Look = { skin: '#c88f68', torso: '#3a9d6a', trim: '#ffffff', legs: '#2c3040', shoes: '#f6f6f6', hat: 'hair', hatColor: '#2a1a12', hatTrim: '#2a1a12', glasses: '#111111', spare: ['king'] };
 ```
 
-`hat` is `hair`, `puffs`, `long`, `bun`, `band`, `party`, `antenna`, `tiger`, `none`, or a chess piece's (`pawn`, `king`, `queen`, `rook`, `bishop`, `knight`). Also `skirt`, `cape`, `beard`, `glasses`, `jersey`, `ball`, `cast`, `stripes`, `gear` (`board`, `chute`, `rocket`, `fire`, `mop`, each shown in its act).
+`hat` is `hair`, `puffs`, `long`, `bun`, `band`, `party`, `antenna`, `tiger`, `hood`, `none`, or a chess piece's (`pawn`, `king`, `queen`, `rook`, `bishop`, `knight`). Also `skirt`, `cape`, `beard`, `glasses`, `jersey`, `ball`, `cast`, `stripes`, `gear` (`board`, `chute`, `rocket`, `fire`, `mop`, each shown in its act).
 
 ### Sets
 
@@ -183,6 +185,34 @@ Props with words are makers you call in `props` with your own words: `easel(bg, 
 props: { rules: () => easel('#ffffff', [['THE RULES', 0.2, 0.15, '#1b2a5e'], ['NO RUNNING', 0.5, 0.24, '#d8342a']]), machine },
 animate: (t, _dt, prop, plan) => prop('machine')?.userData.glow?.(levelAt(plan.cues.machine, t)),
 ```
+
+### Models from Blender
+
+A prop or a set can use models made in Blender. A model's script is Python that builds its scene with `bpy` and the helpers in `scripts/blender/studio.py`, then exports it:
+
+```python
+import bpy
+import studio as s
+
+s.reset()
+gold = s.mat("gold", "#e8b84a")
+glow = s.mat("gem", "#2aa8ff", emit=0.9)
+bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.2, location=(0, 0, 0.4))
+s.give(bpy.context.object, glow)
+bpy.ops.mesh.primitive_cylinder_add(radius=0.12, depth=0.2, location=(0, 0, 0.1))
+s.give(bpy.context.object, gold)
+s.export()  # gem.json beside the script
+s.look()    # with --look: out/models/gem.png, to check it
+```
+
+`npm run model -- setup` puts Blender's Python module in a venv once (`~/.cache/blender-venv`); `npm run model -- gem.py --look` runs a script. Blender is z up with its front toward -y; the export turns it to the Studio's y up, front toward +z, so model it standing on the origin facing Blender's front. The JSON is triangles grouped by color, imported like any JSON and built at once:
+
+```ts
+import gem from './models/gem.json';
+props: { gem: () => model(gem as ModelData) },
+```
+
+Glowing parts (`emit`) keep their glow and are not counted by `clips`. Booleans, bevels and other modifiers are applied at export.
 
 ## Shorts about real people
 
