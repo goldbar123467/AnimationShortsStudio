@@ -22,7 +22,7 @@
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { isShort, type ShortFilm } from '../src/shorts/short';
+import { airTrack, isShort, type ShortFilm } from '../src/shorts/short';
 import { loadFilms } from './lib/films';
 import { KOKORO, kokoroReady, setupKokoro, venvPython } from './shorts/kokoro';
 
@@ -89,7 +89,9 @@ function timeline(): string {
   // the plan as the voices now time it (a fresh load: `voice` may have just rewritten them)
   const p = short!.short.planned;
   const file = `${dir}/timeline.json`;
-  writeFileSync(file, JSON.stringify({ id: p.id, dur: p.dur, voices: p.voices, sounds: p.sounds, music: p.music }, null, 1));
+  // each place's background sound under its shots, and a swish where the story jumps to a new place
+  const { air, swishes } = airTrack(short!.short);
+  writeFileSync(file, JSON.stringify({ id: p.id, dur: p.dur, voices: p.voices, sounds: [...p.sounds, ...swishes], music: p.music, air }, null, 1));
   console.log(`${file} · ${p.dur.toFixed(1)} s, ${p.voices.length} lines, ${p.sounds.length} sounds, ${p.music.length} music cues`);
   return file;
 }

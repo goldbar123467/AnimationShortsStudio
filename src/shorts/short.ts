@@ -9,7 +9,7 @@ import type { FilmDef } from '../engine/define';
 import type { CutSet } from '../engine/set';
 import { placeAt } from '../engine/script';
 import { drawShort } from './captions';
-import { keyAt, keySince, type ShortLine, type ShortPlan, type Speaker, type Voiced } from './director';
+import { keyAt, keySince, type ShortLine, type ShortPlan, type SoundCue, type Speaker, type Voiced } from './director';
 import { makeProp } from './props';
 import { ARMS_HELD, actPose, ballAt, blend, makeChar, walkOver, type Face, type HatKind, type Rig } from './rig';
 import { arenaSet, classroomSet, clubroomSet, playgroundSet } from './sets/school';
@@ -89,6 +89,56 @@ export interface ShortDef {
   animate?(t: number, dt: number, prop: (actor: string) => THREE.Object3D | null, plan: ShortPlan): void;
   /** The moment its thumbnail shows. */
   poster?: number;
+  /** The background sound of its own sets, by name (the built-in sets have theirs: `SET_AIR`). */
+  air?: Record<string, AirKind>;
+}
+
+/**
+ * A place's background sound, made by the mixer (scripts/shorts/mix.py) under every shot there: a room's quiet hum, a
+ * class murmuring, a hallway's echo, birds and a breeze, traffic, crickets, rain, the sea, a crowd, a machine's hum, a
+ * basement's drips.
+ */
+export type AirKind = 'room' | 'class' | 'hall' | 'outdoor' | 'city' | 'night' | 'rain' | 'storm' | 'sea' | 'crowd' | 'hum' | 'cave' | 'none';
+
+/** The built-in sets' background sound. */
+export const SET_AIR: Record<string, AirKind> = {
+  town: 'outdoor', classroom: 'class', clubroom: 'class', arena: 'hum', firstGrade: 'class', lab: 'class', playground: 'outdoor',
+  english: 'class', math: 'class', science: 'class', algebra: 'class', social: 'class', checkpoint: 'class', sel: 'class',
+  studyHall: 'class', homeroom: 'class', reading: 'class', ixlMath: 'class', ixlEla: 'class', gym: 'crowd', cafeteria: 'crowd',
+  hallway: 'hall', home: 'room', street: 'outdoor', winter: 'outdoor', beach: 'sea', park: 'outdoor', amusement: 'crowd',
+  bedroom: 'night', court: 'crowd', party: 'crowd', partyBright: 'crowd', city: 'city', cityNight: 'night', nap: 'room',
+  gameIsland: 'outdoor', basement: 'cave', ufoInside: 'hum',
+};
+
+/** A set's background sound: the short's own say, the built-in table, else a guess from its name, else a room. */
+export function airOf(def: Pick<ShortDef, 'air'>, set: string): AirKind {
+  const named = def.air?.[set] ?? SET_AIR[set];
+  if (named) return named;
+  if (/night|dark/i.test(set)) return 'night';
+  if (/rain|storm/i.test(set)) return 'rain';
+  if (/city|town|street|road/i.test(set)) return 'city';
+  if (/park|play|yard|field|land|world|garden|forest|beach|sea|sky|outside/i.test(set)) return 'outdoor';
+  if (/class|school|room|club/i.test(set)) return /class|school/i.test(set) ? 'class' : 'room';
+  return 'room';
+}
+
+/**
+ * A short's background sound shot by shot (runs of the same kind joined), and a soft swish where it jumps to a new
+ * place, unless a sound of its own already lands on that cut.
+ */
+export function airTrack(def: ShortDef & { planned: ShortPlan }): { air: { at: number; kind: AirKind }[]; swishes: SoundCue[] } {
+  const p = def.planned;
+  const air: { at: number; kind: AirKind }[] = [];
+  const swishes: SoundCue[] = [];
+  let last: string | undefined;
+  for (const sh of p.script.shots) {
+    const set = sh.set ?? p.sets[0] ?? 'town';
+    const kind = airOf(def, set);
+    if (air[air.length - 1]?.kind !== kind) air.push({ at: sh.at, kind });
+    if (last !== undefined && set !== last && sh.at > 0.5 && !p.sounds.some((s) => Math.abs(s.at - sh.at) < 0.3)) swishes.push({ at: Math.max(0, sh.at - 0.15), name: 'swish', vol: 0.3 });
+    last = set;
+  }
+  return { air, swishes };
 }
 
 /** A short as a film, carrying what `npm run short` reads: its speakers, lines and plan. */

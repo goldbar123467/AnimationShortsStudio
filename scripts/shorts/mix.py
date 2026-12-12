@@ -937,6 +937,125 @@ def rimshot():
 SFX = {"rimshot": rimshot, "siren": siren, "cough": cough, "snore": snore, "scream": scream, "glitch": glitch, "rumble": rumble, "fire": fire, "zip": zip_, "creak": creak, "choir": choir, "engine": engine, "magic": magic, "plane": plane, "rocket": rocket, "skate": skate, "fwump": fwump, "thunder": thunder, "bell": school_bell, "typing": typing, "page": page, "scribble": scribble, "crickets": crickets, "clack": clack, "gasp": gasp, "heartbeat": heartbeat, "roar": roar, "lightsOff": lightsOff, "hit": hit, "victory": victory, "sting": sting, "dribble": dribble, "buzzer": buzzer, "slam": slam, "cheer": cheer, "boom": boom, "whoosh": whoosh, "boing": boing, "trombone": trombone, "pop": pop, "step": step, "stomp": stomp, "thud": thud, "click": click, "door": door, "knock": knock, "slide": slide, "crash": crash, "bonk": bonk, "chime": chime, "drumroll": drumroll, "scratch": scratch}
 
 
+def swish():
+    """A soft swish of air for a jump to a new place: noise swept up and away."""
+    dur = 0.45
+    t = t_of(dur)
+    out = np.zeros(len(t))
+    f = 500 + 2600 * (t / dur) ** 1.5
+    for i in range(0, len(t), 480):
+        seg = slice(i, min(len(t), i + 960))
+        out[seg] += bp(noise(seg.stop - seg.start), f[i] * 0.8, f[i] * 1.25)[: seg.stop - seg.start] * 0.5
+    return out * np.sin(np.pi * t / dur) ** 2
+
+
+SFX["swish"] = swish
+
+
+# ---- each place's background sound (`AirKind`, src/shorts/short.ts): made for the stretch it lasts, at a set level
+
+
+def _slow(rng, n, hz):
+    """A slow random swell in [0, 1], `hz` its rate."""
+    return np.clip(lp(rng.uniform(-1, 1, n), hz) * 6 + 0.5, 0, 1)
+
+
+def _murmur(rng, n, voices, lo=240, hi=820):
+    """People talking low, far off: narrow bands of noise in a voice's range, each rising and falling like speech."""
+    out = np.zeros(n)
+    for _ in range(voices):
+        f = rng.uniform(lo, hi)
+        band = bp(rng.uniform(-1, 1, n), f * 0.8, f * 1.5)
+        out += band * _slow(rng, n, rng.uniform(2.5, 5.0)) ** 2
+    return out
+
+
+def _chirps(rng, dur, every, lo, hi, length=0.07, count=(2, 4)):
+    """Birds: little rising whistles in twos to fours, now and then."""
+    out = np.zeros(int(dur * SR))
+    t = rng.uniform(0, every)
+    while t < dur:
+        f0 = rng.uniform(lo, hi)
+        for k in range(int(rng.integers(count[0], count[1] + 1))):
+            tt = t_of(length)
+            f = f0 * (1 + 0.5 * tt / length)
+            ph = 2 * np.pi * np.cumsum(f) / SR
+            place(out, np.sin(ph) * np.sin(np.pi * tt / length) * 0.5, t + k * (length + 0.04))
+        t += rng.uniform(every * 0.5, every * 1.5)
+    return out
+
+
+def _ticks(rng, dur, every, hz=1500, length=0.03, level=0.4):
+    """Short taps scattered through it: footsteps down a hall, drips, raindrops."""
+    out = np.zeros(int(dur * SR))
+    t = rng.uniform(0, every)
+    while t < dur:
+        tt = t_of(length)
+        place(out, hp(rng.uniform(-1, 1, len(tt)), hz) * np.exp(-tt / (length / 4)) * level, t)
+        t += rng.uniform(every * 0.4, every * 1.6)
+    return out
+
+
+def air_bed(kind, dur):
+    """`dur` seconds of a place's background sound, the same each time for the same place and length."""
+    # seeded by the place's name: the same bed every mix
+    rng = np.random.default_rng(sum(map(ord, kind)) * 7919)
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    hum = lambda f: np.sin(2 * np.pi * f * t)
+    if kind == "none" or n <= 0:
+        return np.zeros(max(n, 0)), 0
+    if kind == "room":
+        x, level = lp(rng.uniform(-1, 1, n), 300) + 0.03 * hum(60), 0.012
+    elif kind == "class":
+        x, level = lp(rng.uniform(-1, 1, n), 300) * 0.5 + _murmur(rng, n, 7), 0.028
+    elif kind == "hall":
+        x = _murmur(rng, n, 5) + _ticks(rng, dur, 0.8, 1200, 0.04, 0.5)
+        x, level = reverb(x, 0.6, 1.8), 0.028
+    elif kind == "outdoor":
+        breeze = lp(rng.uniform(-1, 1, n), 500) * (0.5 + 0.5 * _slow(rng, n, 0.3))
+        x, level = breeze + _chirps(rng, dur, 1.4, 2600, 4200) * 0.6, 0.03
+    elif kind == "city":
+        cars = np.zeros(n)
+        at = rng.uniform(0, 2)
+        while at < dur:
+            m = int(2.6 * SR)
+            tt = np.arange(m) / SR
+            cars[int(at * SR) : int(at * SR) + m] += (bp(rng.uniform(-1, 1, m), 120, 900) * np.sin(np.pi * tt / 2.6) ** 2)[: max(0, min(m, n - int(at * SR)))]
+            at += rng.uniform(1.6, 3.6)
+        x, level = lp(rng.uniform(-1, 1, n), 180) * 0.8 + cars, 0.034
+    elif kind == "night":
+        crick = np.zeros(n)
+        for f, rate in ((4300, 0.9), (3900, 1.3)):
+            pulse = (np.sin(2 * np.pi * 30 * t) > 0) * (np.sin(2 * np.pi * rate * t + rng.uniform(0, 6)) > 0.3)
+            crick += np.sin(2 * np.pi * f * t) * pulse * 0.25
+        x, level = crick + lp(rng.uniform(-1, 1, n), 300) * 0.4, 0.02
+    elif kind in ("rain", "storm"):
+        rain = hp(rng.uniform(-1, 1, n), 1200) * 0.6 + _ticks(rng, dur, 0.05, 2500, 0.01, 0.6)
+        if kind == "storm":
+            rain += bp(rng.uniform(-1, 1, n), 200, 800) * (0.4 + 0.8 * _slow(rng, n, 0.25))
+        x, level = rain, 0.04 if kind == "rain" else 0.05
+    elif kind == "sea":
+        swell = 0.25 + 0.75 * np.sin(np.pi * t / 6.0) ** 2
+        x, level = lp(rng.uniform(-1, 1, n), 700) * swell + hp(rng.uniform(-1, 1, n), 3000) * swell**3 * 0.3, 0.04
+    elif kind == "crowd":
+        x, level = _murmur(rng, n, 14, 200, 1300) + _ticks(rng, dur, 0.25, 1800, 0.02, 0.25), 0.04
+    elif kind == "hum":
+        x, level = lp(rng.uniform(-1, 1, n), 150) + 0.2 * hum(120) + 0.1 * hum(240), 0.016
+    elif kind == "cave":
+        drips = np.zeros(n)
+        at = rng.uniform(0, 1.5)
+        while at < dur:
+            tt = t_of(0.25)
+            place(drips, np.sin(2 * np.pi * rng.uniform(1100, 1800) * tt) * np.exp(-tt / 0.05), at)
+            at += rng.uniform(0.9, 2.4)
+        x, level = lp(rng.uniform(-1, 1, n), 120) + reverb(drips, 0.5, 1.5) * 0.6, 0.02
+    else:
+        return air_bed("room", dur)
+    rms = np.sqrt(np.mean(x**2)) + 1e-9
+    return x / rms, level
+
+
 def reverb(x, wet=0.16, length=1.1):
     t = t_of(length)
     ir = lp(noise(len(t)), 5000) * np.exp(-t / (length / 5))
@@ -979,6 +1098,14 @@ def main():
         # in quickly, out over the next cue's first moment
         x *= env(len(x), 0.04, 0.3)
         place(music, x, c["at"])
+    # each place's background sound, crossfaded from shot to shot
+    air = np.zeros(n)
+    beds = tl.get("air", [])
+    for i, b in enumerate(beds):
+        end = beds[i + 1]["at"] if i + 1 < len(beds) else tl["dur"] + 0.5
+        x, level = air_bed(b["kind"], end - b["at"] + 0.3)
+        if len(x):
+            place(air, x * level * env(len(x), 0.25, 0.3), b["at"])
     music = reverb(music, 0.18)
     fx = reverb(fx, 0.1, 0.8)
     # the music ducks under the voices
@@ -987,12 +1114,13 @@ def main():
     follow = lfilter([1 - r], [1, -r], level)
     follow = np.maximum(follow, lfilter([1 - a], [1, -a], level))
     duck = 1 - 0.6 * np.clip(follow / 0.12, 0, 1)
-    mix = voice * 1.0 + music * 0.22 * duck + fx * 0.55
+    # the place's sound dips a little under the voices, less than the music does
+    mix = voice * 1.0 + music * 0.22 * duck + fx * 0.55 + air * (1 - 0.35 * np.clip(follow / 0.12, 0, 1))
     mix = np.tanh(mix * 1.1) / 1.1
     stereo = np.stack([mix, mix], axis=1)
     sf.write(out_path, stereo.astype(np.float32), SR, subtype="FLOAT")
     peak = 20 * np.log10(np.max(np.abs(mix)) + 1e-9)
-    print(f"{out_path} · {len(mix) / SR:.1f} s · peak {peak:.1f} dB · {len(tl['voices'])} lines, {len(tl['sounds'])} sounds, {len(cues)} music cues")
+    print(f"{out_path} · {len(mix) / SR:.1f} s · peak {peak:.1f} dB · {len(tl['voices'])} lines, {len(tl['sounds'])} sounds, {len(cues)} music cues, {len(beds)} places")
 
 
 if __name__ == "__main__":
