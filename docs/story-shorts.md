@@ -214,6 +214,8 @@ props: { gem: () => model(gem as ModelData) },
 
 Glowing parts (`emit`) keep their glow and are not counted by `clips`. Booleans, bevels and other modifiers are applied at export.
 
+The helpers build the usual pieces in a line each: `s.box(x, y, z, w, d, h, m, soft=0.04)` (a box standing on z, its edges bevelled so they catch the light), `s.cyl(x, y, z, r, h, m)` (a cylinder, or a cone with `r2`), `s.gable(x0, x1, y0, y1, z, h, m)` and `s.hip(...)` (roofs), `s.bevel(ob)`, `s.smooth(ob)`. A bevel is what most lifts a model from a stack of boxes: give every solid one, a few centimetres wide.
+
 ## Shorts about real people
 
 `films/private/` is listed in `.gitignore` and the Studio lists the films in it too. Keep shorts about real people (classmates, teachers, family) there, with their voiced files in `films/private/voiced/`, so they never reach a public repository.

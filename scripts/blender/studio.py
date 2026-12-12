@@ -75,6 +75,69 @@ def give(ob, *materials):
     return ob
 
 
+def bevel(ob, width=0.04, segments=1):
+    """Soften an object's edges (applied at export): a flat-shaded edge then catches the light like a real one."""
+    mod = ob.modifiers.new("bevel", "BEVEL")
+    mod.width = width
+    mod.segments = segments
+    mod.limit_method = "ANGLE"
+    return ob
+
+
+def box(x, y, z, w, d, h, m, soft=0.0, rot=None):
+    """A box w (x) by d (y) by h (z), its bottom at z, in material m; `soft` bevels its edges that wide."""
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(x, y, z + h / 2))
+    ob = bpy.context.object
+    ob.scale = (w, d, h)
+    bpy.ops.object.transform_apply(scale=True)
+    if rot:
+        ob.rotation_euler = rot
+    if soft:
+        bevel(ob, min(soft, w / 3, d / 3, h / 3))
+    return give(ob, m)
+
+
+def cyl(x, y, z, r, h, m, verts=12, r2=None):
+    """An upright cylinder (or a cone to radius r2 at its top), its bottom at z."""
+    if r2 is None:
+        bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=r, depth=h, location=(x, y, z + h / 2))
+    else:
+        bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=r, radius2=r2, depth=h, location=(x, y, z + h / 2))
+    return give(bpy.context.object, m)
+
+
+def solid(name, verts, faces, m):
+    """A mesh from its corners and faces, its faces turned to face out."""
+    import bmesh
+
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    return give(ob, m)
+
+
+def gable(x0, x1, y0, y1, z, h, m):
+    """A gable roof's solid: its ridge along x over the middle of y, h above z (the eaves)."""
+    ym = (y0 + y1) / 2
+    v = [(x0, y0, z), (x0, y1, z), (x0, ym, z + h), (x1, y0, z), (x1, y1, z), (x1, ym, z + h)]
+    return solid("gable", v, [(0, 1, 2), (3, 5, 4), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], m)
+
+
+def hip(x0, x1, y0, y1, z, h, m, ridge=0.4):
+    """A hip roof's solid: sloping on all four sides up to a short ridge along x (`ridge`, a share of the width)."""
+    xm = (x0 + x1) / 2
+    ym = (y0 + y1) / 2
+    half = (x1 - x0) * ridge / 2
+    v = [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z), (xm - half, ym, z + h), (xm + half, ym, z + h)]
+    return solid("hip", v, [(0, 1, 5, 4), (1, 2, 5), (2, 3, 4, 5), (3, 0, 4), (0, 3, 2, 1)], m)
+
+
 def smooth(ob, on=True):
     """Export this object with smooth normals (round things) instead of the Studio's faceted look."""
     ob["studio_smooth"] = on
