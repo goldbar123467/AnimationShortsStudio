@@ -128,6 +128,16 @@ export interface ShortPlan {
   boss?: { name: string; from: number; until: number };
   /** Stretches shown as an old film: black and white, grain, a flicker, a dark edge (a flashback). */
   grades: { from: number; until: number }[];
+  /** Wipes across a cut to a new place: an iris closing to black and opening, or a panel swiping over (`Director.wipe`). */
+  wipes?: Wipe[];
+}
+
+/** A transition drawn over the picture (under the words), centered on a cut at `at`, `dur` long in all. */
+export interface Wipe {
+  at: number;
+  dur: number;
+  kind: 'iris' | 'swipe';
+  color: string;
 }
 
 /** A face's height on a rig of scale 1 (the eyes), m. */
@@ -226,6 +236,7 @@ export class Director {
   private readonly talk: Record<string, Word[]> = {};
   private readonly fx: FxCue[] = [];
   private readonly fades: Fade[] = [];
+  private readonly wipes: Wipe[] = [];
   private readonly cues: Record<string, Key<number>[]> = {};
   private title_?: ShortPlan['opening'];
   private set_: string | undefined;
@@ -530,6 +541,15 @@ export class Director {
     return this;
   }
 
+  /**
+   * A wipe over the cut at `at` (a jump to a new place: a teleport, the next day): `iris` closes a circle to black and
+   * opens it on the new shot, `swipe` slides a panel of `color` across and off. Half before the cut, half after.
+   */
+  wipe(at: number, kind: Wipe['kind'] = 'iris', dur = 0.7, color = '#0b0d14'): this {
+    this.wipes.push({ at, dur, kind, color });
+    return this;
+  }
+
   /** A timed level for the set's own pieces (a light beam), eased from the last key. */
   cue(name: string, v: number, at = this.t): this {
     (this.cues[name] ??= []).push({ t: at, v });
@@ -603,6 +623,7 @@ export class Director {
       sets: this.sets.size ? [...this.sets] : ['town'],
       boss: this.boss_,
       grades: this.grades,
+      wipes: byAt(this.wipes),
       tag: this.tag_,
     };
   }

@@ -391,6 +391,11 @@ export class Film {
       case 'flash':
         this.frost = Math.max(this.frost, 3);
         break;
+      case 'poof':
+        // round smoke at body height, a few small sparkles through it
+        this.effects.poof(at.x, Math.max(0.6, at.y), at.z, r, c.color ?? '#f4f4f8');
+        P.burst(at.x, Math.max(0.9, at.y + 0.3), at.z, 10, [c.color ?? '#ffffff', '#ffffff'], { glow: true, speed: 2.6, up: 2, size: 0.025 });
+        break;
       case 'arrow':
         break;
     }

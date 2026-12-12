@@ -14,6 +14,7 @@ const THIN_RING = new THREE.RingGeometry(0.96, 1, 48).rotateX(-Math.PI / 2);
 const PLANE = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, -0.5);
 const CUBE = new THREE.BoxGeometry(1, 1, 1);
 const HALF_SPHERE = new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+const PUFF = new THREE.IcosahedronGeometry(1, 2);
 
 function addMat(color: THREE.ColorRepresentation, opacity = 1): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({
@@ -68,6 +69,45 @@ export class Effects {
   }
 
   // ---- factories -----------------------------------------------------------
+
+  /**
+   * A cartoon poof: soft round puffs of smoke that swell, drift up and fade, for someone appearing or vanishing (a
+   * teleport, a disappearance). Lit like the set, so it reads as smoke and not as light; `r` its size, `color` its tint.
+   */
+  poof(x: number, y: number, z: number, r: number, color: THREE.ColorRepresentation = '#f4f4f8', dur = 0.7): void {
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+    // white smoke with a touch of the color: a red cue makes a pinkish poof, not a red ball
+    const smoke = new THREE.Color('#f6f6fa').lerp(new THREE.Color(color), 0.3);
+    const puffs = Array.from({ length: 11 }, (_, i) => {
+      const mat = new THREE.MeshLambertMaterial({ color: smoke, emissive: smoke.clone().multiplyScalar(0.3), transparent: true, opacity: 0.95, depthWrite: false });
+      const m = new THREE.Mesh(PUFF, mat);
+      const a = (i / 11) * Math.PI * 2 + Math.random() * 0.5;
+      const out = (0.18 + Math.random() * 0.3) * r;
+      m.userData.dir = new THREE.Vector3(Math.cos(a) * out, (Math.random() - 0.1) * 0.9 * r, Math.sin(a) * out);
+      m.userData.size = (0.16 + Math.random() * 0.14) * r;
+      g.add(m);
+      return { m, mat };
+    });
+    let t = 0;
+    this.add({
+      obj: g,
+      update: (dt) => {
+        t += dt;
+        const k = Math.min(1, t / dur);
+        // out fast and slowing, swelling, rising a little, then gone
+        const e = 1 - (1 - k) * (1 - k);
+        for (const { m, mat } of puffs) {
+          m.position.copy(m.userData.dir).multiplyScalar(e);
+          m.position.y += 0.4 * r * k;
+          m.scale.setScalar(m.userData.size * (0.4 + 0.9 * e));
+          mat.opacity = 0.95 * (1 - k * k * k);
+        }
+        return t < dur;
+      },
+      dispose: () => puffs.forEach(({ mat }) => mat.dispose()),
+    });
+  }
 
   /** Sweeping weapon arc in front of the attacker. */
   slash(x: number, y: number, z: number, facing: number, radius: number, arc: number, color: THREE.ColorRepresentation = 0xffffff, dur = 0.2): void {

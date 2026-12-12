@@ -1,4 +1,4 @@
-import { levelAt, type Caption, type ShortPlan, type Stamp } from './director';
+import { levelAt, type Caption, type ShortPlan, type Stamp, type Wipe } from './director';
 
 /**
  * A story short's screen over the picture, drawn into each frame (the player's `FilmParts.overlay`): its tag at the
@@ -364,12 +364,49 @@ function drawOldFilm(g: CanvasRenderingContext2D, w: number, h: number, t: numbe
   g.restore();
 }
 
+/**
+ * A wipe over a cut, by its time alone: closing until the cut, opening after it. An iris is the frame going black round
+ * a shrinking circle (on the middle of the picture); a swipe is a slanted panel crossing from left to right.
+ */
+function drawWipe(g: CanvasRenderingContext2D, wipe: Wipe, w: number, h: number, t: number): void {
+  const half = wipe.dur / 2;
+  const u = (t - (wipe.at - half)) / wipe.dur;
+  if (u <= 0 || u >= 1) return;
+  // 0 → 1 → 0 across it: how covered the picture is, eased in and out
+  const cover = u < 0.5 ? u * 2 : (1 - u) * 2;
+  const k = cover * cover * (3 - 2 * cover);
+  g.save();
+  g.fillStyle = wipe.color;
+  if (wipe.kind === 'iris') {
+    const r = Math.hypot(w, h) * 0.55 * (1 - k);
+    g.beginPath();
+    g.rect(0, 0, w, h);
+    g.arc(w / 2, h * 0.42, Math.max(0, r), 0, Math.PI * 2, true);
+    g.fill('evenodd');
+  } else {
+    // the panel's leading edge runs across while closing, its trailing edge after the cut
+    const slant = w * 0.35;
+    const lead = u < 0.5 ? -slant + (w + slant * 2) * k : w + slant;
+    const trail = u < 0.5 ? -slant * 2 : -slant + (w + slant * 2) * (1 - k);
+    g.beginPath();
+    g.moveTo(trail, 0);
+    g.lineTo(lead + slant, 0);
+    g.lineTo(lead, h);
+    g.lineTo(trail - slant, h);
+    g.closePath();
+    g.fill();
+  }
+  g.restore();
+}
+
 export function drawShort(plan: ShortPlan, g: CanvasRenderingContext2D, w: number, h: number, t: number): void {
   // a flashback's old film goes under the words (they stay in colour), easing in and out over a fifth of a second
   for (const r of plan.grades ?? []) {
     const a = Math.min(1, (t - r.from) / 0.2, (r.until - t) / 0.2);
     if (a > 0) drawOldFilm(g, w, h, t, a);
   }
+  // wipes go over the picture and under the words
+  for (const wp of plan.wipes ?? []) drawWipe(g, wp, w, h, t);
   g.save();
   drawTitle(g, plan, w, h, t);
   drawBoss(g, plan, w, h, t);
