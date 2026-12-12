@@ -1078,6 +1078,19 @@ def toll():
 SFX["toll"] = toll
 
 
+def fizzle():
+    """A spell that fizzles: a hiss of steam that sputters, with a little deflating whistle down."""
+    dur = 0.9
+    t = t_of(dur)
+    hiss = hp(noise(len(t)), 3000) * (0.6 + 0.4 * np.sin(2 * np.pi * 23 * t) ** 2) * np.exp(-t / 0.35) * 0.45
+    f = 900 * np.exp(-t / 0.3) + 180
+    whistle = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / 0.25) * 0.25
+    return (hiss + whistle) * env(len(t), 0.005, 0.15)
+
+
+SFX["fizzle"] = fizzle
+
+
 # ---- each place's background sound (`AirKind`, src/shorts/short.ts): made for the stretch it lasts, at a set level
 
 

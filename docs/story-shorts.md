@@ -124,7 +124,7 @@ Time moves as you go: `d.t` is now, `say` moves it to the line's end, `at(t)` an
 | `speed(from, until, color)` | Speed lines streaming in from the edges: a rush, a chant, a big moment. |
 | `grade(kind, at, fade)` | The picture's color from `at`, crossfading: `warm`, `cool`, `night`, `dream`, `gloom` (grey and low), `hot`, `gold`, or `none`. |
 | `vignette(v)` | How dark the corners are (0.3 unless set; 0 for none). |
-| `sfx(name, at, vol)` | A sound: `rimshot`, `siren`, `cough`, `snore`, `scream`, `glitch`, `rumble`, `fire`, `zip`, `creak`, `choir`, `engine`, `magic`, `plane`, `rocket`, `skate`, `fwump`, `thunder`, `bell`, `typing`, `page`, `scribble`, `crickets`, `clack`, `gasp`, `heartbeat`, `roar`, `lightsOff`, `hit`, `victory`, `sting`, `dribble`, `buzzer`, `slam`, `cheer`, `boom`, `whoosh`, `boing`, `trombone`, `pop`, `step`, `stomp`, `thud`, `click`, `door`, `knock`, `slide`, `crash`, `bonk`, `chime`, `drumroll`, `scratch`, `swish`. |
+| `sfx(name, at, vol)` | A sound: `rimshot`, `siren`, `cough`, `snore`, `scream`, `glitch`, `rumble`, `fire`, `zip`, `creak`, `choir`, `engine`, `magic`, `plane`, `rocket`, `skate`, `fwump`, `thunder`, `bell`, `typing`, `page`, `scribble`, `crickets`, `clack`, `gasp`, `heartbeat`, `roar`, `lightsOff`, `hit`, `victory`, `sting`, `dribble`, `buzzer`, `slam`, `cheer`, `boom`, `whoosh`, `boing`, `trombone`, `pop`, `step`, `stomp`, `thud`, `click`, `door`, `knock`, `slide`, `crash`, `bonk`, `chime`, `drumroll`, `scratch`, `swish`, `smack`, `toll` (a tower bell), `fizzle` (a spell that fizzles), and the marks' own (`ding`, `huh`, `vein`, `drip`, `twinkle`, `aww`, `bulb`, `tweet`, `gloom`). |
 | `music(track, at, vol)` | Music from here until the next cue: `bouncy`, `hype`, `tense`, `suspense`, `sad`, `warm`, `march`, `epic`, `grind`, `boss`, `holy`, `oldtime`, or `none`. |
 | `title(text, at, dur)` | The opening title (lines split by `\n`): its letters slam in one by one with a rush and a hit. |
 | `card(at, title, sub, foot, { ladder })` | The closing card; `foot` is a button's words, `ladder` a pawn climbing eight ranks. |
@@ -152,7 +152,7 @@ Or your own:
 const JAMIE: Look = { skin: '#c88f68', torso: '#3a9d6a', trim: '#ffffff', legs: '#2c3040', shoes: '#f6f6f6', hat: 'hair', hatColor: '#2a1a12', hatTrim: '#2a1a12', glasses: '#111111', spare: ['king'] };
 ```
 
-`hat` is `hair`, `puffs`, `long`, `bun`, `band`, `party`, `antenna`, `tiger`, `hood`, `none`, or a chess piece's (`pawn`, `king`, `queen`, `rook`, `bishop`, `knight`). Also `skirt`, `cape`, `beard`, `glasses`, `jersey`, `ball`, `cast`, `stripes`, `gear` (`board`, `chute`, `rocket`, `fire`, `mop`, each shown in its act).
+`hat` is `hair`, `puffs`, `long`, `bun`, `band`, `party`, `antenna`, `tiger`, `hood`, `chef`, `cap`, `none`, or a chess piece's (`pawn`, `king`, `queen`, `rook`, `bishop`, `knight`). Also `skirt`, `cape`, `beard`, `glasses`, `jersey`, `ball`, `cast`, `stripes`, `gear` (`board`, `chute`, `rocket`, `fire`, `mop`, each shown in its act).
 
 ### Sets
 

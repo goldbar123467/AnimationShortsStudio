@@ -7,7 +7,7 @@ import * as THREE from 'three';
  * to the next, with a walk laid over the legs and arms as they move. White pieces dress light, black pieces dark.
  */
 
-export type HatKind = 'pawn' | 'king' | 'queen' | 'rook' | 'bishop' | 'knight' | 'band' | 'hair' | 'puffs' | 'long' | 'bun' | 'party' | 'tiger' | 'antenna' | 'hood' | 'none';
+export type HatKind = 'pawn' | 'king' | 'queen' | 'rook' | 'bishop' | 'knight' | 'band' | 'hair' | 'puffs' | 'long' | 'bun' | 'party' | 'tiger' | 'antenna' | 'hood' | 'chef' | 'cap' | 'none';
 /** What a character rides or flies with, shown only in its act (`GEAR_ACT`): a parachute, a rocket, a skateboard, shoes on fire. */
 export type GearKind = 'chute' | 'rocket' | 'board' | 'fire' | 'mop';
 
@@ -848,6 +848,25 @@ function makeHat(kind: HatKind, color: string, trim: string, mats: Map<string, T
       tip.position.set(x * 1.45, 0.31, 0);
       g.add(rod, tip);
     }
+  } else if (kind === 'chef') {
+    // a baker's tall white hat: a band and a puffed top
+    const band = shaped(new THREE.CylinderGeometry(0.25, 0.25, 0.14, 16), trim, mats);
+    band.position.y = 0.05;
+    const top = shaped(new THREE.SphereGeometry(0.31, 14, 10), color, mats);
+    top.scale.set(1, 0.75, 1);
+    top.position.y = 0.3;
+    const crown = shaped(new THREE.CylinderGeometry(0.24, 0.26, 0.22, 16), color, mats);
+    crown.position.y = 0.17;
+    g.add(band, crown, top);
+  } else if (kind === 'cap') {
+    // a flat cap with a brim out over the face (a mailman's, a driver's)
+    const crown = box(HEAD.w + 0.04, 0.13, HEAD.d + 0.04, color, mats);
+    crown.position.set(0, 0.05, -0.01);
+    const brim = box(HEAD.w * 0.8, 0.035, 0.18, color, mats);
+    brim.position.set(0, 0.0, HEAD.d / 2 + 0.08);
+    const badge = box(0.1, 0.06, 0.02, trim, mats);
+    badge.position.set(0, 0.06, HEAD.d / 2 + 0.02);
+    g.add(crown, brim, badge);
   } else if (kind === 'hood') {
     // a deep hood: over the top, down the sides and the back, its rim standing out round the face, a peak at the back
     const top = box(HEAD.w + 0.12, 0.1, HEAD.d + 0.1, color, mats);
