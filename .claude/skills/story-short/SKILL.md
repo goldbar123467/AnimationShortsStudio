@@ -5,7 +5,7 @@ description: Make, change or fix a story short in Animation Shorts Studio: a ver
 
 # Story shorts
 
-The format is [docs/story-shorts.md](../../../docs/story-shorts.md); `films/homework-machine.ts` is a full example. Read both before writing one.
+The format is [docs/story-shorts.md](../../../docs/story-shorts.md); `films/homework-machine.ts` is a full example. Read both before writing one. An "In this town" (or "In this school", "In this house", "In this world") short always follows [in-this-town-format](../in-this-town-format/SKILL.md): its beat sheet comes before any code.
 
 ## 1. Set up (once a machine)
 

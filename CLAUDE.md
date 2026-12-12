@@ -5,7 +5,7 @@ Films with blocky 3D characters, written as TypeScript files in `films/` and ren
 - **Films** (`defineFilm`, `src/engine/`): any shape (16:9, 9:16, 1:1, 2.39:1), people from the cast, sets, camera keys, typed lines, the synth's sound. Format: [docs/film-format.md](docs/film-format.md). Examples: `the-glade.ts`, `frost-duel.ts`, `hatchling.ts`.
 - **Story shorts** (`defineShort`, `src/shorts/`): vertical story videos with Kokoro voices, word-by-word captions, stamped words, sound gags and music, written on a `Director`. Format: [docs/story-shorts.md](docs/story-shorts.md). Example: `homework-machine.ts`.
 
-Use the skills in `.claude/skills/` (`story-short`, `film`) for the step-by-step work, and `anti-lazy` before calling anything done.
+Use the skills in `.claude/skills/` (`story-short`, `film`) for the step-by-step work, and `anti-lazy` before calling anything done. Any "In this town", "In this school", "In this house" or "In this world" short follows `in-this-town-format`, always: write its beat sheet first.
 
 ## Check everything by looking at it
 
