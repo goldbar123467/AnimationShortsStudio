@@ -46,6 +46,7 @@ Every change that shows on screen is checked with images before it is called don
 | `npm run short -- new <id>` | A new story short from a template |
 | `npm run short -- voice\|render\|mix\|all\|sheet <id>` | Make a short: voices, frames, sound, the MP4, the check sheet |
 | `npm run record -- --film <id>` | A film's MP4 with its sound (`--gpu`, `--workers`, `--encoder`, `--scale`: [docs/rendering.md](docs/rendering.md)) |
+| `npm run model -- setup \| <script.py> [--look]` | Models from Blender: its Python module in a venv once, then run a model's script (it writes the model's JSON beside itself; `--look` renders a picture in `out/models/`) |
 | `npm run doctor` | What this machine renders with (the graphics card, NVENC, ffmpeg, Chromium, the voice), what is missing, and frames timed on the card and in software |
 | `npm run review -- check\|shots\|cuts\|stills\|clips\|bench\|film\|sound\|srt\|poster\|gif` | Look at a film without rendering it, or at a render; `clips` measures anyone into anyone, a prop or the ground |
 | `npm test`, `npm run typecheck`, `npm run smoke` | Checks |
@@ -60,4 +61,4 @@ Every change that shows on screen is checked with images before it is called don
 | `src/shorts/` | The shorts: `director.ts`, `rig.ts` (their people), `captions.ts`, `props.ts`, `sets/`, `short.ts` |
 | `src/sets/`, `src/props/` | The films' sets and props |
 | `src/studio/` | The Studio, the film list, the galleries |
-| `scripts/` | `record`, `review`, `short`, `new-film`, `shots`, `smoke`; `scripts/shorts/` the voice and the mix (Python) |
+| `scripts/` | `record`, `review`, `short`, `model`, `new-film`, `shots`, `smoke`; `scripts/shorts/` the voice and the mix (Python); `scripts/blender/` the helpers a model's script uses |

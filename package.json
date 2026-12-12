@@ -15,6 +15,7 @@
     "shots": "tsx scripts/shots.ts",
     "smoke": "tsx scripts/smoke.ts",
     "short": "tsx scripts/short.ts",
+    "model": "tsx scripts/model.ts",
     "doctor": "tsx scripts/doctor.ts"
   },
   "dependencies": {

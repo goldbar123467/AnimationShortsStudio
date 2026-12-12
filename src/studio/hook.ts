@@ -131,7 +131,8 @@ export function installHook(c: HookCtx): void {
         const rig = root.userData.rig as Record<string, THREE.Object3D> | undefined;
         const parts: Part[] = [];
         root.traverse((o) => {
-          if (!(o instanceof THREE.Mesh) || !shown(o) || !solid(o.material)) return;
+          // a model's glowing part (a gem's light, a beam) is not there to bump into
+          if (!(o instanceof THREE.Mesh) || o.userData.glow || !shown(o) || !solid(o.material)) return;
           const g = o.geometry as THREE.BufferGeometry;
           if (!g.boundingBox) g.computeBoundingBox();
           const b = g.boundingBox!;
