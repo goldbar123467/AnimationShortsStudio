@@ -132,6 +132,9 @@ export interface ShortPlan {
   wipes?: Wipe[];
   /** Reaction marks by people's heads (`Director.mark`). */
   marks?: Mark[];
+  /** Things held in hands (`Director.hold`), chapter cards (`chapter`). */
+  holds?: Hold[];
+  chapters?: Chapter[];
   /** The picture's grades (`Director.grade`), hits (`impact`), speed lines (`speed`) and how dark its corners are. */
   tints?: { at: number; kind: GradeKind; fade: number }[];
   impacts?: Impact[];
@@ -145,7 +148,7 @@ export const TITLE_LETTER = 0.045;
 export const TITLE_LINE = 0.3;
 
 /** A cartoon's reaction marks by a head (`Director.mark`). */
-export type MarkKind = 'exclaim' | 'question' | 'anger' | 'sweat' | 'sparkle' | 'hearts' | 'zzz' | 'idea' | 'dizzy' | 'gloom' | 'notes';
+export type MarkKind = 'exclaim' | 'question' | 'anger' | 'sweat' | 'sparkle' | 'hearts' | 'zzz' | 'idea' | 'dizzy' | 'gloom' | 'notes' | 'sigil';
 
 export interface Mark {
   id: string;
@@ -154,7 +157,38 @@ export interface Mark {
   dur: number;
   /** Which side of the head (1 their left as we look at them, -1 the other). */
   side?: 1 | -1;
+  /** A `sigil`'s picture, drawn by the short on a square canvas `size` across (a town's symbol, a spell's rune). */
+  draw?: (g: CanvasRenderingContext2D, size: number) => void;
+  /** Where it hangs: over the head (the default) or past a hand, glowing. */
+  on?: 'head' | 'handL' | 'handR';
+  /** Its size, m (a sigil's; default 0.36). */
+  size?: number;
+  /** A sigil's glow round it. */
+  glow?: string;
 }
+
+/** Something held in a hand (`Director.hold`): a prop by name, placed in the hand's own space. */
+export interface Hold {
+  id: string;
+  prop: string;
+  from: number;
+  until: number;
+  hand: 'L' | 'R';
+  /** From the hand's middle, in the arm's space: +y back up the arm, +z out in front. */
+  at: V3;
+  rot: V3;
+  scale: number;
+}
+
+/** A chapter's card over the picture: a small line ("CHAPTER II") over its name (`Director.chapter`). */
+export interface Chapter {
+  at: number;
+  dur: number;
+  num: string;
+  name: string;
+  color: string;
+}
+
 
 /** The sound each mark makes as it pops in (the mixer's), if any. */
 export const MARK_SOUND: Record<MarkKind, string | null> = {
@@ -169,6 +203,7 @@ export const MARK_SOUND: Record<MarkKind, string | null> = {
   dizzy: 'tweet',
   gloom: 'gloom',
   notes: null,
+  sigil: null,
 };
 
 /** A color grade over the picture (`Director.grade`): warm, cool, a blue night, a pink dream, desaturated gloom, red heat, gold. */
@@ -301,6 +336,8 @@ export class Director {
   private readonly wipes: Wipe[] = [];
   private readonly moves = new Map<Shot, Move>();
   private readonly marks: Mark[] = [];
+  private readonly holds: Hold[] = [];
+  private readonly chapters: Chapter[] = [];
   /** Where hops come down: a person's kicks up dust with a thud (`plan`). */
   private readonly landings: { id: string; t: number; x: number; z: number }[] = [];
   private readonly tints: { at: number; kind: GradeKind; fade: number }[] = [];
@@ -537,10 +574,26 @@ export class Director {
    * A reaction mark by someone's head from `at` for `dur` s (see `MarkKind`), with its sound unless `sound` is 0 (or
    * at that volume).
    */
-  mark(id: string, kind: MarkKind, at = this.t, dur = 1.2, o: { side?: 1 | -1; sound?: number } = {}): this {
-    this.marks.push({ id, kind, at, dur, side: o.side });
+  mark(id: string, kind: MarkKind, at = this.t, dur = 1.2, o: { side?: 1 | -1; sound?: number; draw?: Mark['draw']; on?: Mark['on']; size?: number; glow?: string } = {}): this {
+    this.marks.push({ id, kind, at, dur, side: o.side, draw: o.draw, on: o.on, size: o.size, glow: o.glow });
     const snd = MARK_SOUND[kind];
     if (snd && o.sound !== 0) this.sfx(snd, at, o.sound ?? 0.5);
+    return this;
+  }
+
+  /**
+   * `prop` (a prop's name: the short's own or the Studio's) in `id`'s hand from `from` to `until`: `at` from the hand's
+   * middle in the arm's space (+y back up the arm, +z out in front), turned by `rot`.
+   */
+  hold(id: string, prop: string, from = this.t, until = Infinity, o: { hand?: 'L' | 'R'; at?: V3; rot?: V3; scale?: number } = {}): this {
+    this.holds.push({ id, prop, from, until, hand: o.hand ?? 'R', at: o.at ?? [0, 0, 0.1], rot: o.rot ?? [0, 0, 0], scale: o.scale ?? 1 });
+    return this;
+  }
+
+  /** A chapter's card from `at` for `dur` s: `num` small ("CHAPTER II"), `name` big. */
+  chapter(at: number, dur: number, num: string, name: string, color = '#ffd27a'): this {
+    this.chapters.push({ at, dur, num, name, color });
+    this.sfx('swish', at, 0.35);
     return this;
   }
 
@@ -893,6 +946,8 @@ export class Director {
       grades: this.grades,
       wipes: byAt(this.wipes),
       marks: byAt(this.marks),
+      holds: this.holds,
+      chapters: byAt(this.chapters),
       tints: byAt(this.tints),
       impacts: byAt(this.impacts),
       speeds: this.speeds.sort((a, b) => a.from - b.from),

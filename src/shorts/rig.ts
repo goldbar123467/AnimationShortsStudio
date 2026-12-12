@@ -7,7 +7,7 @@ import * as THREE from 'three';
  * to the next, with a walk laid over the legs and arms as they move. White pieces dress light, black pieces dark.
  */
 
-export type HatKind = 'pawn' | 'king' | 'queen' | 'rook' | 'bishop' | 'knight' | 'band' | 'hair' | 'puffs' | 'long' | 'bun' | 'party' | 'tiger' | 'antenna' | 'none';
+export type HatKind = 'pawn' | 'king' | 'queen' | 'rook' | 'bishop' | 'knight' | 'band' | 'hair' | 'puffs' | 'long' | 'bun' | 'party' | 'tiger' | 'antenna' | 'hood' | 'none';
 /** What a character rides or flies with, shown only in its act (`GEAR_ACT`): a parachute, a rocket, a skateboard, shoes on fire. */
 export type GearKind = 'chute' | 'rocket' | 'board' | 'fire' | 'mop';
 
@@ -150,6 +150,8 @@ const LEG = { w: 0.25, h: 0.72, d: 0.27 };
 const TORSO = { w: 0.58, h: 0.66, d: 0.3 };
 const HEAD = { w: 0.48, h: 0.44, d: 0.42 };
 const ARM = { w: 0.22, h: 0.64, d: 0.25 };
+/** A hand's middle in its arm's own space (the arm hangs from the shoulder along -y): where a held thing goes. */
+export const HAND_Y = -ARM.h + 0.12;
 const HIP_Y = LEG.h;
 const SHOULDER_Y = HIP_Y + TORSO.h - 0.06;
 const NECK_Y = HIP_Y + TORSO.h;
@@ -391,8 +393,8 @@ export function ballAt(act: string, u: number): [number, number, number] | null 
 
 // ---- faces
 
-export type Face = 'happy' | 'sad' | 'shock' | 'smug' | 'angry' | 'determined' | 'confused' | 'laugh' | 'deadpan' | 'wow' | 'worried' | 'proud' | 'sleepy' | 'sweat' | 'snore' | 'stare' | 'jaw';
-export const FACES: Face[] = ['happy', 'sad', 'shock', 'smug', 'angry', 'determined', 'confused', 'laugh', 'deadpan', 'wow', 'worried', 'proud', 'sleepy', 'sweat', 'snore', 'stare', 'jaw'];
+export type Face = 'happy' | 'sad' | 'shock' | 'smug' | 'angry' | 'determined' | 'confused' | 'laugh' | 'deadpan' | 'wow' | 'worried' | 'proud' | 'sleepy' | 'sweat' | 'snore' | 'stare' | 'jaw' | 'evil';
+export const FACES: Face[] = ['happy', 'sad', 'shock', 'smug', 'angry', 'determined', 'confused', 'laugh', 'deadpan', 'wow', 'worried', 'proud', 'sleepy', 'sweat', 'snore', 'stare', 'jaw', 'evil'];
 
 const INK = '#231710';
 const MOUTH = '#7a1b26';
@@ -505,7 +507,26 @@ export function faceTexture(face: Face, open: boolean, blink: boolean): THREE.Te
     g.fill();
   };
   // eyes
-  if (face === 'sleepy' || face === 'snore') {
+  if (face === 'evil') {
+    // narrow slanted eyes glowing violet, a hot white middle
+    for (const x of [L, R]) {
+      const inner = x < 128 ? 1 : -1;
+      g.save();
+      g.shadowColor = '#c060ff';
+      g.shadowBlur = 22;
+      g.fillStyle = '#b04aff';
+      g.beginPath();
+      g.moveTo(x - 20 * inner, EY - 2);
+      g.quadraticCurveTo(x, EY - 16, x + 20 * inner, EY - 12);
+      g.quadraticCurveTo(x, EY + 14, x - 20 * inner, EY - 2);
+      g.fill();
+      g.restore();
+      g.fillStyle = '#ffffff';
+      g.beginPath();
+      g.ellipse(x + 2 * inner, EY - 1, 5, 4, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+  } else if (face === 'sleepy' || face === 'snore') {
     shut(L, false);
     shut(R, false);
   } else if (face === 'stare') {
@@ -537,6 +558,9 @@ export function faceTexture(face: Face, open: boolean, blink: boolean): THREE.Te
   } else if (face === 'angry' || face === 'determined') {
     brow(L, -8, -2);
     brow(R, -8, -2);
+  } else if (face === 'evil') {
+    brow(L, -12, 0);
+    brow(R, -12, 0);
   } else if (face === 'shock' || face === 'jaw') {
     brow(L, 2, 12);
     brow(R, 2, 12);
@@ -580,6 +604,15 @@ export function faceTexture(face: Face, open: boolean, blink: boolean): THREE.Te
     g.ellipse(128, 228, 13, 16, 0, 0, Math.PI * 2);
     g.fill();
   } else if (face === 'stare') smile(16, 0, 178);
+  else if (face === 'evil' && !open) {
+    // a thin crooked grin, one side up
+    g.strokeStyle = INK;
+    g.lineWidth = 7;
+    g.beginPath();
+    g.moveTo(96, 166);
+    g.quadraticCurveTo(128, 186, 166, 156);
+    g.stroke();
+  }
   else if (open) {
     if (face === 'sad' || face === 'worried' || face === 'sweat') openMouth(16, 14, 170, true);
     else if (face === 'shock') openMouth(14, 22, 160);
@@ -815,6 +848,23 @@ function makeHat(kind: HatKind, color: string, trim: string, mats: Map<string, T
       tip.position.set(x * 1.45, 0.31, 0);
       g.add(rod, tip);
     }
+  } else if (kind === 'hood') {
+    // a deep hood: over the top, down the sides and the back, its rim standing out round the face, a peak at the back
+    const top = box(HEAD.w + 0.12, 0.1, HEAD.d + 0.1, color, mats);
+    top.position.set(0, 0.05, -0.03);
+    const back = box(HEAD.w + 0.12, HEAD.h + 0.1, 0.08, color, mats);
+    back.position.set(0, -HEAD.h / 2 + 0.02, -HEAD.d / 2 - 0.06);
+    for (const x of [-1, 1]) {
+      const side = box(0.06, HEAD.h + 0.08, HEAD.d + 0.08, color, mats);
+      side.position.set(x * (HEAD.w / 2 + 0.05), -HEAD.h / 2 + 0.03, -0.02);
+      g.add(side);
+    }
+    const rim = box(HEAD.w + 0.16, 0.06, 0.06, trim, mats);
+    rim.position.set(0, 0.07, HEAD.d / 2 + 0.03);
+    const peak = box(0.16, 0.16, 0.16, color, mats);
+    peak.position.set(0, 0.06, -HEAD.d / 2 - 0.1);
+    peak.rotation.x = 0.7;
+    g.add(top, back, rim, peak);
   } else if (kind === 'band') {
     const hair = box(HEAD.w + 0.03, 0.12, HEAD.d + 0.03, trim, mats);
     hair.position.set(0, 0.04, -0.005);

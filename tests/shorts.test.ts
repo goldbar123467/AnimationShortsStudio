@@ -3,6 +3,7 @@
 // acts, faces and looks that exist. The director's captions and estimates are checked on their own.
 
 import { readFileSync } from 'node:fs';
+import type * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Director, MARK_SOUND, chunk, estimate, square } from '../src/shorts/director';
 import { ACTS, FACES, LOOKS } from '../src/shorts/rig';
@@ -131,6 +132,18 @@ describe('the director', () => {
     expect(b.cam).toHaveLength(1);
   });
 
+  it('plans chapter cards, held props and sigils', () => {
+    const d = new Director('t', 'T', { narr: { name: '', voice: 'am_puck', lang: 'en-us', speed: 1, pitch: 0, color: '#ffffff' } }, [{ id: 'L1', who: 'narr', text: 'One two three.' }], {}, {});
+    const draw = (g: CanvasRenderingContext2D, size: number) => g.fillRect(0, 0, size, size);
+    d.chapter(1, 2, 'Chapter one', 'TWO SIDES').hold('a', 'staff', 2, 5, { at: [0, -0.7, 0.1] }).mark('a', 'sigil', 3, 1, { draw, on: 'handR', glow: '#ff8a2a' });
+    d.shot('A1', [{ t: 0, p: [0, 1.5, 5], l: [0, 1.5, 0], fov: 50 }]);
+    const p = d.plan(6);
+    expect(p.chapters?.[0]).toMatchObject({ at: 1, num: 'Chapter one', name: 'TWO SIDES' });
+    expect(p.sounds.some((c) => c.name === 'swish' && c.at === 1)).toBe(true);
+    expect(p.holds?.[0]).toMatchObject({ id: 'a', prop: 'staff', from: 2, until: 5, hand: 'R' });
+    expect(p.marks?.[0]).toMatchObject({ kind: 'sigil', on: 'handR', draw });
+  });
+
   it('places a board square by its name', () => {
     expect(square('a1')).toEqual({ x: -10.5, z: 10.5 });
     expect(square('h8')).toEqual({ x: 10.5, z: -10.5 });
@@ -152,6 +165,19 @@ describe('the shorts’ pieces', () => {
       set.dispose();
     }
   });
+  it('builds a Blender model from its JSON, its geometry shared by every copy', async () => {
+    const { model } = await import('../src/shorts/models');
+    const tri = { color: '#e8b84a', p: [0, 0, 0, 1, 0, 0, 0, 1, 0], n: [0, 0, 1, 0, 0, 1, 0, 0, 1] };
+    const data = { parts: [tri, { ...tri, color: '#2aa8ff', emissive: 1 }] };
+    const a = model(data);
+    const b = model(data);
+    expect(a.children).toHaveLength(2);
+    expect((a.children[0] as THREE.Mesh).geometry).toBe((b.children[0] as THREE.Mesh).geometry);
+    // the glowing part glows, and the clips check passes over it
+    expect(a.children[1].userData.glow).toBe(true);
+    expect(a.children[0].userData.glow).toBeUndefined();
+  });
+
   it('draws the sky the same at the same time, whatever came before', async () => {
     const THREE = await import('three');
     const { skyLife } = await import('../src/shorts/sets/life');

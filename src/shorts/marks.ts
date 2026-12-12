@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Mark, MarkKind } from './director';
+import { HAND_Y } from './rig';
 
 /**
  * The reaction marks a cartoon puts by a head (`Director.mark`): a "!" of surprise, a "?", an anger vein, a sweat
@@ -175,7 +176,44 @@ const PARTS: Record<MarkKind, string[]> = {
   dizzy: ['star', 'star', 'star'],
   gloom: ['gloom'],
   notes: ['note', 'note', 'note'],
+  // its glow behind it, then its own picture
+  sigil: ['glow', 'own'],
 };
+
+const own = new WeakMap<NonNullable<Mark['draw']>, THREE.Texture>();
+const glows = new Map<string, THREE.Texture>();
+
+/** A sigil's picture as the short draws it, drawn once. */
+function drawn(draw: NonNullable<Mark['draw']>): THREE.Texture {
+  const have = own.get(draw);
+  if (have) return have;
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  draw(c.getContext('2d')!, 256);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  own.set(draw, t);
+  return t;
+}
+
+/** A soft round glow in `color`. */
+function glowOf(color: string): THREE.Texture {
+  const have = glows.get(color);
+  if (have) return have;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, color);
+  gr.addColorStop(0.35, color + '99');
+  gr.addColorStop(1, color + '00');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  glows.set(color, t);
+  return t;
+}
 
 /** The top of the head above the neck. */
 const TOP = 0.5;
@@ -184,9 +222,10 @@ const TOP = 0.5;
 const NEAR = 6.5;
 const at = new THREE.Vector3();
 
-/** A mark's sprites, hung from a neck. */
+/** A mark's sprites, hung from a neck (or, a sigil, from an arm: its group at the hand, a little past it). */
 export function makeMark(m: Mark): THREE.Group {
   const g = new THREE.Group();
+  if (m.on === 'handL' || m.on === 'handR') g.position.set(0, HAND_Y - 0.26, 0.05);
   // just before each sprite is drawn: the whole mark's size from the camera's distance, its matrices brought up to date
   const keep = (_r: THREE.WebGLRenderer, _s: THREE.Scene, camera: THREE.Camera) => {
     g.getWorldPosition(at);
@@ -196,7 +235,8 @@ export function makeMark(m: Mark): THREE.Group {
     g.updateMatrixWorld(true);
   };
   for (const p of PARTS[m.kind]) {
-    const mat = new THREE.SpriteMaterial({ map: picture(p), transparent: true, depthTest: false, depthWrite: false, fog: false });
+    const map = p === 'own' ? (m.draw ? drawn(m.draw) : picture('sparkle')) : p === 'glow' ? glowOf(m.glow ?? '#ffffff') : picture(p);
+    const mat = new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, depthWrite: false, fog: false, blending: p === 'glow' ? THREE.AdditiveBlending : THREE.NormalBlending });
     const s = new THREE.Sprite(mat);
     s.renderOrder = 20;
     s.onBeforeRender = keep;
@@ -295,6 +335,18 @@ export function poseMark(g: THREE.Group, m: Mark, t: number): void {
         y = TOP + 0.08 + 0.04 * Math.sin(a * 2);
         size = 0.2 * pop * (1 + 0.25 * Math.sin(a));
         rot = u * 3;
+        break;
+      }
+      case 'sigil': {
+        // the symbol glowing past the hand (or over the head), breathing, its glow behind it pulsing
+        const big = m.size ?? 0.36;
+        const breathe = 1 + 0.06 * Math.sin(u * 5);
+        if (m.on !== 'handL' && m.on !== 'handR') y = TOP + 0.34;
+        else y = 0;
+        z = i === 0 ? -0.01 : 0;
+        size = (i === 0 ? big * 2.4 * (1 + 0.15 * Math.sin(u * 7)) : big * breathe) * pop;
+        mat.opacity = fade * (i === 0 ? 0.75 : 1);
+        rot = i === 0 ? 0 : 0.08 * Math.sin(u * 2);
         break;
       }
       case 'gloom':

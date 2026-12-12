@@ -10,9 +10,9 @@ import type { CutSet } from '../engine/set';
 import { camAt, placeAt, shotAt } from '../engine/script';
 import { drawShort } from './captions';
 import { makeMark, poseMark } from './marks';
-import { keyAt, keySince, type Mark, type ShortLine, type ShortPlan, type SoundCue, type Speaker, type Voiced } from './director';
+import { keyAt, keySince, type Hold, type Mark, type ShortLine, type ShortPlan, type SoundCue, type Speaker, type Voiced } from './director';
 import { makeProp } from './props';
-import { ARMS_HELD, actPose, ballAt, blend, makeChar, walkOver, type Face, type HatKind, type Rig } from './rig';
+import { ARMS_HELD, HAND_Y, actPose, ballAt, blend, makeChar, walkOver, type Face, type HatKind, type Rig } from './rig';
 import { arenaSet, classroomSet, clubroomSet, playgroundSet } from './sets/school';
 import { AMATH, CHECK, ENGLISH, FIRST, HOMEROOM, LAB, MATH, READING, SCIENCE, SEL, SOCIAL, STUDY_HALL, setSchool, type SCHOOL } from './sets/schoolPlaces';
 import { homeSet, streetSet } from './sets/home';
@@ -260,6 +260,24 @@ function listenYaw(id: string, x: number, z: number, facing: number, talkers: { 
   return best;
 }
 
+/** What each person holds (`Director.hold`), put in the hand the first time it is needed, shown while it is held. */
+function animateHolds(plan: ShortPlan, t: number, prop: (id: string) => THREE.Object3D | null, made: Map<Hold, THREE.Object3D>, make: (name: string) => THREE.Object3D): void {
+  for (const h of plan.holds ?? []) {
+    let o = made.get(h);
+    if (!o) {
+      const rig = prop(h.id)?.userData.rig as Rig | undefined;
+      if (!rig) continue;
+      o = make(h.prop);
+      o.position.set(h.at[0], HAND_Y + h.at[1], h.at[2]);
+      o.rotation.set(h.rot[0], h.rot[1], h.rot[2]);
+      o.scale.setScalar(h.scale);
+      (h.hand === 'L' ? rig.armL : rig.armR).add(o);
+      made.set(h, o);
+    }
+    o.visible = t >= h.from && t < h.until;
+  }
+}
+
 /** Each mark's sprites, hung from its person's neck the first time they are seen. */
 function animateMarks(plan: ShortPlan, t: number, prop: (id: string) => THREE.Object3D | null, made: Map<Mark, THREE.Group>): void {
   for (const m of plan.marks ?? []) {
@@ -268,7 +286,7 @@ function animateMarks(plan: ShortPlan, t: number, prop: (id: string) => THREE.Ob
       const rig = prop(m.id)?.userData.rig as Rig | undefined;
       if (!rig) continue;
       g = makeMark(m);
-      rig.neck.add(g);
+      (m.on === 'handR' ? rig.armR : m.on === 'handL' ? rig.armL : rig.neck).add(g);
       made.set(m, g);
     }
     poseMark(g, m, t);
@@ -358,6 +376,8 @@ export function defineShort(s: ShortDef): ShortFilm {
       );
       const last = new Map<string, { x: number; z: number }>();
       const marks = new Map<Mark, THREE.Group>();
+      const held = new Map<Hold, THREE.Object3D>();
+      const make = (name: string) => s.props?.[name]?.() ?? makeProp(name);
       return {
         sets,
         props,
@@ -365,6 +385,7 @@ export function defineShort(s: ShortDef): ShortFilm {
         animate: (t, dt, prop) => {
           animatePeople(planned, t, dt, prop, last);
           animateMarks(planned, t, prop, marks);
+          animateHolds(planned, t, prop, held, make);
           s.animate?.(t, dt, prop, planned);
         },
         overlay: (ctx, w, h, t) => drawShort(planned, ctx, w, h, t),

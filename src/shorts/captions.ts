@@ -1,4 +1,4 @@
-import { TITLE_LETTER, TITLE_LINE, levelAt, type Caption, type GradeKind, type ShortPlan, type Stamp, type Wipe } from './director';
+import { TITLE_LETTER, TITLE_LINE, levelAt, type Caption, type Chapter, type GradeKind, type ShortPlan, type Stamp, type Wipe } from './director';
 
 /**
  * A story short's screen over the picture, drawn into each frame (the player's `FilmParts.overlay`): its tag at the
@@ -530,6 +530,43 @@ function drawImpact(g: CanvasRenderingContext2D, plan: ShortPlan, w: number, h: 
   }
 }
 
+/** A chapter's card: the picture darkened, a small spaced line with rules either side, the name big under it. */
+function drawChapter(g: CanvasRenderingContext2D, c: Chapter, w: number, h: number, t: number) {
+  const u = t - c.at;
+  if (u < 0 || u > c.dur) return;
+  const a = clamp(Math.min(u / 0.35, (c.dur - u) / 0.35));
+  g.save();
+  // the picture held back behind a band of dark
+  const band = g.createLinearGradient(0, h * 0.3, 0, h * 0.7);
+  band.addColorStop(0, 'rgba(5,6,12,0)');
+  band.addColorStop(0.3, 'rgba(5,6,12,0.8)');
+  band.addColorStop(0.7, 'rgba(5,6,12,0.8)');
+  band.addColorStop(1, 'rgba(5,6,12,0)');
+  g.globalAlpha = a;
+  g.fillStyle = 'rgba(5,6,12,0.25)';
+  g.fillRect(0, 0, w, h);
+  g.fillStyle = band;
+  g.fillRect(0, h * 0.3, w, h * 0.4);
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  const small = Math.round(w * 0.04);
+  const rise = (1 - clamp(u / 0.5)) * h * 0.02;
+  g.font = `800 ${small}px ${FONT}`;
+  // letters spread apart as it comes in
+  const spaced = [...c.num.toUpperCase()].join('\u2009'.repeat(1 + Math.round(clamp(u / 0.6) * 2)));
+  g.fillStyle = c.color;
+  g.fillText(spaced, w / 2, h * 0.445 + rise);
+  const tw = g.measureText(spaced).width;
+  g.fillRect(w / 2 - tw / 2 - w * 0.16, h * 0.445 + rise - 1.5, w * 0.12, 3);
+  g.fillRect(w / 2 + tw / 2 + w * 0.04, h * 0.445 + rise - 1.5, w * 0.12, 3);
+  const big = Math.round(w * 0.1);
+  g.font = `900 ${big}px ${FONT}`;
+  const fit = Math.min(big, Math.floor((big * w * 0.88) / Math.max(1, g.measureText(c.name).width)));
+  g.font = `900 ${fit}px ${FONT}`;
+  outlined(g, c.name, w / 2, h * 0.515 + rise * 1.6, fit, '#ffffff');
+  g.restore();
+}
+
 export function drawShort(plan: ShortPlan, g: CanvasRenderingContext2D, w: number, h: number, t: number): void {
   // the picture's finish: its grade, its corners, then the speed lines and hits over it
   drawGrade(g, plan, w, h, t);
@@ -543,6 +580,7 @@ export function drawShort(plan: ShortPlan, g: CanvasRenderingContext2D, w: numbe
   }
   // wipes go over the picture and under the words
   for (const wp of plan.wipes ?? []) drawWipe(g, wp, w, h, t);
+  for (const c of plan.chapters ?? []) drawChapter(g, c, w, h, t);
   g.save();
   drawTitle(g, plan, w, h, t);
   drawBoss(g, plan, w, h, t);

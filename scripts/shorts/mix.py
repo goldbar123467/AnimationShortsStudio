@@ -1062,6 +1062,22 @@ def smack():
 SFX["smack"] = smack
 
 
+def toll():
+    """A great tower bell: a low strike, its hum and its partials ringing out a long time."""
+    dur = 4.0
+    t = t_of(dur)
+    f = midi(43)
+    out = np.zeros(len(t))
+    # a bell's partials: the hum an octave down, the prime, a minor third, the fifth, the nominal an octave up
+    for ratio, level, decay in ((0.5, 0.5, 2.6), (1.0, 0.7, 1.8), (1.2, 0.35, 1.2), (1.5, 0.25, 1.0), (2.0, 0.4, 0.9), (2.74, 0.15, 0.5)):
+        out += np.sin(2 * np.pi * f * ratio * t + ratio) * level * np.exp(-t / decay)
+    strike = lp(noise(len(t)), 2500) * np.exp(-t / 0.02) * 0.5
+    return np.tanh((out + strike) * 0.7) * env(len(t), 0.002, 0.3) * 0.8
+
+
+SFX["toll"] = toll
+
+
 # ---- each place's background sound (`AirKind`, src/shorts/short.ts): made for the stretch it lasts, at a set level
 
 
