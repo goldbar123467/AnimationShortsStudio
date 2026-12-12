@@ -62,7 +62,9 @@ def match_pauses(breaks, pauses, weights, first, last):
     """
     The pauses that are the punctuation's, as (break, pause) pairs in order: each break is expected where its share of the line's phonemes
     falls, and the match scores a pause by its length less its distance from there (a stop inside a word is short
-    and in the wrong place). The best in-order match of breaks to pauses, by dynamic programming.
+    and in the wrong place). The best in-order match of breaks to pauses, by dynamic programming. A break may go
+    without a pause and a pause without a break: a comma read straight through leaves the line's one real pause to
+    the full stop it belongs to, rather than the first break taking it.
     """
     if not breaks or not pauses:
         return []
@@ -70,31 +72,23 @@ def match_pauses(breaks, pauses, weights, first, last):
     span = last - first
     expect = [first + span * sum(weights[: b + 1]) / total for b in breaks]
     n, m = len(breaks), len(pauses)
-    NEG = -1e9
-    best = [[NEG] * (m + 1) for _ in range(n + 1)]
-    take = [[False] * (m + 1) for _ in range(n + 1)]
-    for j in range(m + 1):
-        best[0][j] = 0.0
+    best = [[0.0] * (m + 1) for _ in range(n + 1)]
+    # how each cell was reached: 1 the pause left out, 2 the break left out, 3 the two matched
+    how = [[0] * (m + 1) for _ in range(n + 1)]
     for i in range(1, n + 1):
         for j in range(1, m + 1):
-            skip = best[i][j - 1]
             s, e = pauses[j - 1]
             score = (e - s) - 0.6 * abs((s + e) / 2 - expect[i - 1])
-            use = best[i - 1][j - 1] + score if best[i - 1][j - 1] > NEG else NEG
-            if use > skip:
-                best[i][j], take[i][j] = use, True
-            else:
-                best[i][j] = skip
-    # with fewer pauses than breaks, the first breaks get them (the rest share their clause by phonemes)
-    i = min(n, m)
-    while i > 0 and best[i][m] <= NEG:
-        i -= 1
-    out, j = [], m
+            best[i][j], how[i][j] = max((best[i][j - 1], 1), (best[i - 1][j], 2), (best[i - 1][j - 1] + score, 3))
+    out, i, j = [], n, m
     while i > 0 and j > 0:
-        if take[i][j]:
+        if how[i][j] == 3:
             out.append((breaks[i - 1], pauses[j - 1]))
+            i, j = i - 1, j - 1
+        elif how[i][j] == 1:
+            j -= 1
+        else:
             i -= 1
-        j -= 1
     return sorted(out)
 
 

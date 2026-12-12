@@ -15,7 +15,7 @@ The format is [docs/story-shorts.md](../../../docs/story-shorts.md); `films/home
 
 1. `npm run short -- new <id>` (or copy the example). A short about real people goes in `films/private/` with its voiced file in `films/private/voiced/`, and its imports one level deeper (`../../src/...`).
 2. Speakers: a Kokoro voice each, `pitch` 3 to 5 for a child from an adult voice, a name tag color. The narrator's name is empty.
-3. Lines: the caption in `text`, and `say` wherever the caption reads wrong aloud (capitals for shouting, numbers, names spelled oddly).
+3. Lines: the caption in `text`, and `say` wherever the caption reads wrong aloud (capitals for shouting, numbers, names spelled oddly). Kokoro reads a line in one breath: a beat that needs its pause ("But me?" before the answer) is its own line, with a `gap` after it. After voicing, read the word times of the lines that matter (`films/voiced/<id>.json`): a word that lasts half a second next to five crammed into a quarter means the times are off, and so is everything cued from them.
 4. The plan: put people relative to their set's place (`CLASS`, `GYM`, `CITY`...); time everything from the voices (`line.word('x')`, `line.end`), never by hand.
 5. `npm run typecheck` and `npm test`.
 
