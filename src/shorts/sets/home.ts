@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Boxes, disposeSet, gradientSky, setLights } from '../../sets/kit';
 import type { CutSet } from '../../engine/set';
 import { HOME, STREET } from './schoolPlaces';
+import { skyLife } from './life';
 
 /**
  * A family's home (seen in black and white, `Director.grade`): the family's living room at night (a
@@ -114,6 +115,7 @@ export function streetSet(quality: 'low' | 'high'): CutSet {
   grass.receiveShadow = true;
   group.add(grass);
   group.add(gradientSky('#2f86e6', '#8fd2ff', '#e8f7ff', 200));
+  const sky = skyLife(group);
   setLights(group, { sky: '#eef8ff', ground: '#6f9a58', fill: 1.2, sun: '#fff1d6', sunI: 1.4, sunAt: [8, 18, 14], shadows: quality === 'high', shadowBox: 14 });
-  return { group, fog: { color: '#d6eeff', near: 50, far: 200 }, background: '#9fd6ff', heightAt: () => 0, update() {}, dispose: () => disposeSet(group) };
+  return { group, fog: { color: '#d6eeff', near: 50, far: 200 }, background: '#9fd6ff', heightAt: () => 0, update: (_dt, t) => sky(t), dispose: () => disposeSet(group) };
 }

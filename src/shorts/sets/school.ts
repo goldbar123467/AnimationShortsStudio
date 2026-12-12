@@ -4,6 +4,8 @@ import type { CutSet } from '../../engine/set';
 import { levelAt, type Key } from '../director';
 import { ARENA, BEAM, CLASS, CLUB, PLAY, ROOM, SCHOOL } from './schoolPlaces';
 import { surroundings } from './surroundings';
+import { windowRow } from './view';
+import { skyLife } from './life';
 
 /**
  * The school: a classroom (a whiteboard of equations, windows that go dark for the night, cue
@@ -25,8 +27,8 @@ function canvasPlane(w: number, h: number, draw: (g: CanvasRenderingContext2D, c
 
 const FONT = 'Inter, "DejaVu Sans", sans-serif';
 
-/** A room's shell: floor tiles, four walls in two colors, a ceiling with light panels; its windows' glass returned. */
-function room(b: Boxes, wall: string, lower: string, floorA: string, floorB: string, windows: boolean): THREE.MeshBasicMaterial {
+/** A room's shell: floor tiles, four walls in two colors, a ceiling with light panels. */
+function room(b: Boxes, wall: string, lower: string, floorA: string, floorB: string): void {
   const c = (x: string) => new THREE.Color(x);
   for (let x = -ROOM.w; x < ROOM.w; x += 1)
     for (let z = -ROOM.d; z < ROOM.d; z += 1) b.add(x + 0.5, -0.05, z + 0.5, 1, 0.1, 1, c((Math.floor(x) + Math.floor(z)) % 2 ? floorA : floorB));
@@ -42,9 +44,10 @@ function room(b: Boxes, wall: string, lower: string, floorA: string, floorB: str
     b.add(x, 1 + (H - 1) / 2, z, w, H - 1, d, c(wall));
   }
   b.add(0, H + 0.05, 0, ROOM.w * 2, 0.1, ROOM.d * 2, c('#eef1f5'));
-  const glass = new THREE.MeshBasicMaterial({ color: '#bfe6ff' });
-  return windows ? glass : glass;
 }
+
+/** The three windows on a room's left wall, the school's grounds out of them. */
+const PANES = [-2.8, 0, 2.8].map((z) => ({ z, w: 1.7, h: 1.3 }));
 
 function lightsOf(group: THREE.Group, o: { sky: string; ground: string; fill: number; sun: string; sunI: number; from: [number, number, number]; shadows: boolean }): { hemi: THREE.HemisphereLight; sun: THREE.DirectionalLight } {
   const hemi = new THREE.HemisphereLight(o.sky, o.ground, o.fill);
@@ -396,7 +399,7 @@ export function classroomSet(quality: 'low' | 'high', cues: Record<string, Key<n
   const group = new THREE.Group();
   group.position.set(at.x, 0, at.z);
   const b = new Boxes();
-  const glass = room(b, '#f3ead8', '#5b7fb8', '#e6e9ee', '#d8dde4', true);
+  room(b, '#f3ead8', '#5b7fb8', '#e6e9ee', '#d8dde4');
   // the teacher's desk at the front (not in study hall: the room's front is open)
   if (kind !== 'studyHall') {
     b.add(0, 0.4, -3.7, 1.8, 0.8, 0.8, new THREE.Color('#8a5a32'));
@@ -410,12 +413,7 @@ export function classroomSet(quality: 'low' | 'high', cues: Record<string, Key<n
   const solid = b.build(new THREE.MeshLambertMaterial(), quality === 'high');
   solid.receiveShadow = true;
   group.add(solid);
-  for (const z of [-2.8, 0, 2.8]) {
-    const w = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.3), glass);
-    w.position.set(-ROOM.w + 0.16, 1.9, z);
-    w.rotation.y = Math.PI / 2;
-    group.add(w);
-  }
+  const glass = windowRow(group, -ROOM.w + 0.16, 1.9, PANES);
   const boardMesh = canvasPlane(5.1, 1.6, board ? (g, w, h) => writing(g, w, h, board) : BOARDS[kind]);
   boardMesh.position.set(0, 1.75, -ROOM.d + 0.15);
   group.add(boardMesh);
@@ -462,7 +460,7 @@ export function classroomSet(quality: 'low' | 'high', cues: Record<string, Key<n
   const holy = new THREE.PointLight('#ffd98a', 0, 8, 1.2);
   holy.position.set(BEAM.x, 2.4, BEAM.z + 0.4);
   group.add(beam, hole, holy);
-  const day = new THREE.Color('#bfe6ff');
+  const day = new THREE.Color('#ffffff');
   const night = new THREE.Color('#1b2450');
   return {
     group,
@@ -490,18 +488,12 @@ export function clubroomSet(quality: 'low' | 'high'): CutSet {
   const group = new THREE.Group();
   group.position.set(CLUB.x, 0, CLUB.z);
   const b = new Boxes();
-  room(b, '#e9eef8', '#1b3a8a', '#d9c6a5', '#cdb895', false);
+  room(b, '#e9eef8', '#1b3a8a', '#d9c6a5', '#cdb895');
   for (const z of [-2.8, 0, 2.8]) b.add(-ROOM.w + 0.12, 1.9, z, 0.06, 1.5, 1.9, new THREE.Color('#ffffff'));
   const solid = b.build(new THREE.MeshLambertMaterial(), quality === 'high');
   solid.receiveShadow = true;
   group.add(solid);
-  const glass = new THREE.MeshBasicMaterial({ color: '#bfe6ff' });
-  for (const z of [-2.8, 0, 2.8]) {
-    const w = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.3), glass);
-    w.position.set(-ROOM.w + 0.16, 1.9, z);
-    w.rotation.y = Math.PI / 2;
-    group.add(w);
-  }
+  windowRow(group, -ROOM.w + 0.16, 1.9, PANES);
   const banner = canvasPlane(5.2, 1.0, (g, w, h) => {
     g.fillStyle = '#ff6c0e';
     g.fillRect(0, 0, w, h);
@@ -647,7 +639,15 @@ export function playgroundSet(quality: 'low' | 'high'): CutSet {
   // the school: a brick wall with windows and a door
   b.add(0, 3.5, -13, 40, 7, 4, c('#b5543c'));
   for (let x = -18; x <= 18; x += 3)
-    for (const y of [2.2, 5.0]) if (!(Math.abs(x - 3) < 1.5 && y < 3)) b.add(x, y, -10.98, 1.6, 1.4, 0.06, c('#bfe6ff'));
+    for (const y of [2.2, 5.0])
+      if (!(Math.abs(x - 3) < 1.5 && y < 3)) {
+        // the glass with the sky in its top half, a white cross of bars, a sill
+        b.add(x, y, -10.98, 1.6, 1.4, 0.06, c('#7fa6c4'));
+        b.add(x, y + 0.35, -10.96, 1.6, 0.7, 0.06, c('#cfeefc'));
+        b.add(x, y, -10.93, 0.08, 1.4, 0.06, c('#f4f4f0'));
+        b.add(x, y + 0.05, -10.93, 1.6, 0.08, 0.06, c('#f4f4f0'));
+        b.add(x, y - 0.76, -10.9, 1.8, 0.1, 0.2, c('#e6e2da'));
+      }
   b.add(3, 1.25, -10.97, 1.6, 2.5, 0.08, c('#3a2a20'));
   b.add(0, 7.1, -13, 40.4, 0.3, 4.4, c('#8f3f2c'));
   // the fence and trees round the edge
@@ -687,6 +687,7 @@ export function playgroundSet(quality: 'low' | 'high'): CutSet {
   sign.position.set(3, 3.5, -10.95);
   group.add(sign);
   group.add(gradientSky('#2f86e6', '#8fd2ff', '#e8f7ff', 200));
+  const sky = skyLife(group);
   setLights(group, { sky: '#eef8ff', ground: '#6f9a58', fill: 1.2, sun: '#fff1d6', sunI: 1.5, sunAt: [10, 20, 14], shadows: quality === 'high', shadowBox: 16 });
-  return { group, fog: { color: '#d6eeff', near: 50, far: 200 }, background: '#9fd6ff', heightAt: () => 0, update() {}, dispose: () => disposeSet(group) };
+  return { group, fog: { color: '#d6eeff', near: 50, far: 200 }, background: '#9fd6ff', heightAt: () => 0, update: (_dt, t) => sky(t), dispose: () => disposeSet(group) };
 }

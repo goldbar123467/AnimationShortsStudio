@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Boxes, disposeSet, gradientSky, setLights } from '../../sets/kit';
 import type { CutSet } from '../../engine/set';
 import { CITY, NAP } from './schoolPlaces';
+import { skyLife } from './life';
 
 /**
  * A city street: a main street of houses and shops along x (their fronts on z = `FRONT`), a sidewalk with lampposts
@@ -146,8 +147,9 @@ export function citySet(quality: 'low' | 'high', night = false): CutSet {
     return { group, fog: { color: '#141c44', near: 40, far: 180 }, background: '#0b1030', heightAt: () => 0, update() {}, dispose: () => disposeSet(group) };
   }
   group.add(gradientSky('#2f86e6', '#8fd2ff', '#e8f7ff', 220));
+  const sky = skyLife(group, { y: [34, 50] });
   setLights(group, { sky: '#eef8ff', ground: '#6f9a58', fill: 1.2, sun: '#fff1d6', sunI: 1.5, sunAt: [8, 22, 16], shadows: quality === 'high', shadowBox: 24 });
-  return { group, fog: { color: '#d6eeff', near: 60, far: 220 }, background: '#9fd6ff', heightAt: () => 0, update() {}, dispose: () => disposeSet(group) };
+  return { group, fog: { color: '#d6eeff', near: 60, far: 220 }, background: '#9fd6ff', heightAt: () => 0, update: (_dt, t) => sky(t), dispose: () => disposeSet(group) };
 }
 
 /** The bedroom's bed (its head toward −z): its middle and its top. */

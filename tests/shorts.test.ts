@@ -7,11 +7,12 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { chunk, estimate, square } from '../src/shorts/director';
 import { ACTS, FACES, LOOKS } from '../src/shorts/rig';
 import { PROP_NAMES } from '../src/shorts/props';
-import { isShort, type ShortFilm } from '../src/shorts/short';
+import { airTrack, isShort, type ShortFilm } from '../src/shorts/short';
 import { loadFilms } from '../scripts/lib/films';
 
 const mix = readFileSync('scripts/shorts/mix.py', 'utf8');
-const sfxNames = new Set([...(/SFX = \{([^}]*)\}/.exec(mix)?.[1] ?? '').matchAll(/"(\w+)"/g)].map((m) => m[1]));
+const sfxNames = new Set([...[...(/SFX = \{([^}]*)\}/.exec(mix)?.[1] ?? '').matchAll(/"(\w+)"/g)].map((m) => m[1]), ...[...mix.matchAll(/^SFX\["(\w+)"\] =/gm)].map((m) => m[1])]);
+const airKinds = new Set([...mix.matchAll(/kind == "(\w+)"/g)].map((m) => m[1]));
 const tracks = new Set([...(/TRACKS = \{([^}]*)\}/.exec(mix)?.[1] ?? '').matchAll(/"(\w+)"/g)].map((m) => m[1]));
 const VOICES = ['af_alloy', 'af_aoede', 'af_bella', 'af_heart', 'af_jessica', 'af_kore', 'af_nicole', 'af_nova', 'af_river', 'af_sarah', 'af_sky', 'am_adam', 'am_echo', 'am_eric', 'am_fenrir', 'am_liam', 'am_michael', 'am_onyx', 'am_puck', 'am_santa', 'bf_alice', 'bf_emma', 'bf_isabella', 'bf_lily', 'bm_daniel', 'bm_fable', 'bm_george', 'bm_lewis'];
 
@@ -54,6 +55,20 @@ describe('story shorts', () => {
     for (const s of shorts) {
       for (const c of s.short.planned.sounds) expect(sfxNames.has(c.name), `${s.id}: sound ${c.name}`).toBe(true);
       for (const c of s.short.planned.music) expect(c.track === 'none' || tracks.has(c.track), `${s.id}: music ${c.track}`).toBe(true);
+    }
+  });
+
+  it('lays a bed of air the mixer makes under every shot, and a swish where the place changes', () => {
+    expect(airKinds.size).toBeGreaterThan(8);
+    for (const s of shorts) {
+      const { air, swishes } = airTrack(s.short);
+      expect(air[0]?.at, s.id).toBe(0);
+      for (const a of air) expect(airKinds.has(a.kind), `${s.id}: air ${a.kind}`).toBe(true);
+      for (let i = 1; i < air.length; i++) expect(air[i].kind, s.id).not.toBe(air[i - 1].kind);
+      const sets = s.short.planned.script.shots.map((sh) => sh.set);
+      const changes = sets.filter((x, i) => i > 0 && x !== sets[i - 1]).length;
+      expect(swishes.length, s.id).toBeLessThanOrEqual(changes);
+      for (const w of swishes) expect(sfxNames.has(w.name), s.id).toBe(true);
     }
   });
 
@@ -109,5 +124,18 @@ describe('the shorts’ pieces', () => {
       expect(Number.isFinite(set.heightAt(0, 0)), name).toBe(true);
       set.dispose();
     }
+  });
+  it('draws the sky the same at the same time, whatever came before', async () => {
+    const THREE = await import('three');
+    const { skyLife } = await import('../src/shorts/sets/life');
+    const look = (t: number, before: number[]) => {
+      const g = new THREE.Group();
+      const update = skyLife(g);
+      for (const b of before) update(b);
+      update(t);
+      return g.children.map((o) => (o instanceof THREE.InstancedMesh ? Array.from(o.instanceMatrix.array) : [...o.position.toArray(), ...o.rotation.toArray().slice(0, 3)]));
+    };
+    expect(look(12.3, [])).toEqual(look(12.3, [40, 3.1]));
+    expect(look(12.3, [])).not.toEqual(look(20, []));
   });
 });

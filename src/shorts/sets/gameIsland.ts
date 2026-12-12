@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Boxes, disposeSet, gradientSky, setLights } from '../../sets/kit';
 import type { CutSet } from '../../engine/set';
 import { GAME } from './schoolPlaces';
+import { skyLife } from './life';
 
 /**
  * Inside a video game: a grassy island in a bright sea, trees, crates, a few wooden walls and ramps
@@ -72,6 +73,7 @@ export function gameIslandSet(quality: 'low' | 'high'): CutSet {
   storm.position.set(-8, 30, -10);
   group.add(storm);
   group.add(gradientSky('#3a7ae6', '#8fd2ff', '#f0f8ff', 220));
+  const sky = skyLife(group, { flocks: 1 });
   setLights(group, { sky: '#eef8ff', ground: '#6f9a58', fill: 1.25, sun: '#fff1d6', sunI: 1.5, sunAt: [10, 20, 14], shadows: quality === 'high', shadowBox: 16 });
-  return { group, fog: { color: '#d6eeff', near: 50, far: 200 }, background: '#9fd6ff', heightAt: () => 0, update() {}, dispose: () => disposeSet(group) };
+  return { group, fog: { color: '#d6eeff', near: 50, far: 200 }, background: '#9fd6ff', heightAt: () => 0, update: (_dt, t) => sky(t), dispose: () => disposeSet(group) };
 }

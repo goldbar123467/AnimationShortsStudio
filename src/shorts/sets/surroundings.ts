@@ -5,7 +5,7 @@ import type { Boxes } from '../../sets/kit';
  * What lies round an outdoor set, so a shot that looks away from its middle still has a place in it instead of flat
  * grass to the horizon: a fence along the front with a gap for a drive, a sidewalk and a street with parked cars, a
  * row of houses and trees across it with a side street through the gap, houses and trees down both sides, hills on
- * the horizon and clouds. In the set's own space, its middle at the origin; the front is +z.
+ * the horizon. In the set's own space, its middle at the origin; the front is +z.
  */
 export interface Around {
   /** The front fence's line (z); the street runs past it, the houses face it from across the street. */
@@ -67,14 +67,6 @@ function car(b: Boxes, x: number, z: number, i: number): void {
   for (const dx of [-1.3, 1.3]) for (const dz of [-0.85, 0.85]) b.add(x + dx, 0.32, z + dz, 0.64, 0.64, 0.26, c('#15161b'));
 }
 
-/** A cloud: three white blocks. */
-function cloud(b: Boxes, x: number, y: number, z: number, i: number): void {
-  const s = 0.7 + hash(i, 8) * 0.8;
-  b.add(x, y, z, 14 * s, 3 * s, 6 * s, c('#ffffff'));
-  b.add(x + 3 * s, y + 1.6 * s, z, 8 * s, 3 * s, 5 * s, c('#ffffff'));
-  b.add(x - 4 * s, y + 0.6 * s, z + s, 6 * s, 2.4 * s, 4 * s, c('#f4f8ff'));
-}
-
 export function surroundings(b: Boxes, o: Around): void {
   const F = o.front;
   const gap = o.gap ?? [Infinity, -Infinity];
@@ -119,15 +111,10 @@ export function surroundings(b: Boxes, o: Around): void {
       tree(b, x + 3, o.back, 90 + i);
       house(b, x, o.back - 6, 5 + hash(i, 11) * 2, Math.PI, 100 + i);
     }
-  // hills on the horizon all round, and clouds
+  // hills on the horizon all round (the clouds drift: skyLife)
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * Math.PI * 2 + hash(i, 12) * 0.3;
     const r = 95 + hash(i, 13) * 25;
     b.add(Math.sin(a) * r, 4 + hash(i, 14) * 6, Math.cos(a) * r, 40 + hash(i, 15) * 30, 8 + hash(i, 14) * 12, 26, c(['#5fa04a', '#6aad52', '#57944a'][i % 3]), a);
-  }
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2 + hash(i, 16);
-    const r = 70 + hash(i, 17) * 60;
-    cloud(b, Math.sin(a) * r, 30 + hash(i, 18) * 14, Math.cos(a) * r, i);
   }
 }

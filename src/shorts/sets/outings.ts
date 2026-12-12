@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Boxes, disposeSet, gradientSky, setLights } from '../../sets/kit';
 import type { CutSet } from '../../engine/set';
 import { surroundings } from './surroundings';
+import { skyLife } from './life';
 import { AMUSE, BEACH, BEDROOM, PARK, WINTER } from './schoolPlaces';
 
 /**
@@ -74,8 +75,12 @@ export function winterSet(quality: 'low' | 'high'): CutSet {
   const snow = snowfall(quality === 'high' ? 900 : 400, 30, 9, 16);
   group.add(snow.points);
   group.add(gradientSky('#8a9db8', '#c9d6e6', '#eef2f6', 200));
+  const sky = skyLife(group, { cloud: '#e4e9f0', flocks: 0, wind: 0.5 });
   setLights(group, { sky: '#f0f4ff', ground: '#c9d0da', fill: 1.3, sun: '#fff6ec', sunI: 1.0, sunAt: [6, 16, 12], shadows: quality === 'high', shadowBox: 14 });
-  return { group, fog: { color: '#e6ecf4', near: 25, far: 120 }, background: '#c9d6e6', heightAt: () => 0, update: (_dt, t) => snow.update(t), dispose: () => disposeSet(group) };
+  return { group, fog: { color: '#e6ecf4', near: 25, far: 120 }, background: '#c9d6e6', heightAt: () => 0, update: (_dt, t) => {
+      snow.update(t);
+      sky(t);
+    }, dispose: () => disposeSet(group) };
 }
 
 export function beachSet(quality: 'low' | 'high'): CutSet {
@@ -117,8 +122,10 @@ export function beachSet(quality: 'low' | 'high'): CutSet {
   sun.position.set(18, 22, -90);
   group.add(sun);
   group.add(gradientSky('#1f78e0', '#7fc8ff', '#e8f7ff', 200));
+  // gulls over the sea
+  const sky = skyLife(group, { bird: '#e8ecf0', wind: 1.4 });
   setLights(group, { sky: '#eef8ff', ground: '#d8c08a', fill: 1.2, sun: '#fff1d6', sunI: 1.6, sunAt: [8, 20, 10], shadows: quality === 'high', shadowBox: 12 });
-  return { group, fog: { color: '#d6eeff', near: 60, far: 200 }, background: '#9fd6ff', heightAt: () => 0, update() {}, dispose: () => disposeSet(group) };
+  return { group, fog: { color: '#d6eeff', near: 60, far: 200 }, background: '#9fd6ff', heightAt: () => 0, update: (_dt, t) => sky(t), dispose: () => disposeSet(group) };
 }
 
 export function parkSet(quality: 'low' | 'high'): CutSet {
@@ -158,8 +165,9 @@ export function parkSet(quality: 'low' | 'high'): CutSet {
   grass.receiveShadow = true;
   group.add(grass);
   group.add(gradientSky('#2f86e6', '#8fd2ff', '#e8f7ff', 200));
+  const sky = skyLife(group);
   setLights(group, { sky: '#eef8ff', ground: '#6f9a58', fill: 1.2, sun: '#fff1d6', sunI: 1.5, sunAt: [10, 20, 14], shadows: quality === 'high', shadowBox: 14 });
-  return { group, fog: { color: '#d6eeff', near: 50, far: 200 }, background: '#9fd6ff', heightAt: () => 0, update() {}, dispose: () => disposeSet(group) };
+  return { group, fog: { color: '#d6eeff', near: 50, far: 200 }, background: '#9fd6ff', heightAt: () => 0, update: (_dt, t) => sky(t), dispose: () => disposeSet(group) };
 }
 
 /**
@@ -256,6 +264,7 @@ export function amusementSet(quality: 'low' | 'high'): CutSet {
   path.position.set(0, 0.002, 3.5);
   group.add(path);
   group.add(gradientSky('#2f86e6', '#8fd2ff', '#e8f7ff', 200));
+  const sky = skyLife(group);
   setLights(group, { sky: '#eef8ff', ground: '#6f9a58', fill: 1.2, sun: '#fff1d6', sunI: 1.5, sunAt: [10, 20, 14], shadows: quality === 'high', shadowBox: 16 });
   return {
     group,
@@ -263,6 +272,7 @@ export function amusementSet(quality: 'low' | 'high'): CutSet {
     background: '#9fd6ff',
     heightAt: () => 0,
     update(_dt, t) {
+      sky(t);
       const a = t * 0.25;
       wheel.rotation.z = a;
       // the cars hang level as the wheel turns
