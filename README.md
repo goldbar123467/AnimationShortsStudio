@@ -211,7 +211,7 @@ npm run review -- cuts the-glade
 
 ## With a coding agent
 
-`CLAUDE.md` and the skills in `.claude/skills/` (`story-short`, `film`) tell a coding agent how work goes here: write the film, run `npm test`, take stills of the middle of every shot and read them, fix what they show, render in the background, then read the finished film's sheet and its loudness before calling it done. Each tool prints the path of the image it made, so an agent can look at every step.
+`CLAUDE.md` and the skills in `.claude/skills/` (`story-short`, `film`, `in-this-town-format` for the "In this town" story format) tell a coding agent how work goes here: write the film, run `npm test`, take stills of the middle of every shot and read them, fix what they show, render in the background, then read the finished film's sheet and its loudness before calling it done. Each tool prints the path of the image it made, so an agent can look at every step.
 
 ## What's in it
 
