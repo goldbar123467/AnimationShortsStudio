@@ -154,7 +154,59 @@ const NO_STEPS = new Set(['sitChill', 'sitRaise', 'sitCough', 'sitPoint', 'pushu
 const BLEND = 0.2;
 
 /** The people's acts, faces, hats and mouths at `t`, from the plan's tracks. */
+/** How long a pause still counts as one stretch of talk, and how quickly a listener's head turns to it and back, s. */
+const RUN_GAP = 0.7;
+const TURN_IN = 0.25;
+const TURN_OUT = 0.4;
+
+/**
+ * Who is talking at `t`, and how far into it (0 → 1, eased): each actor whose words run through `t`, a stretch of talk
+ * being words less than `RUN_GAP` apart, held a moment after its last word.
+ */
+function talkersAt(plan: ShortPlan, t: number): { id: string; w: number }[] {
+  const out: { id: string; w: number }[] = [];
+  for (const [id, words] of Object.entries(plan.talk)) {
+    let i = words.findIndex((w) => w.t > t) - 1;
+    if (i === -2) i = words.length - 1;
+    if (i < 0) continue;
+    let a = i;
+    while (a > 0 && words[a].t - words[a - 1].e < RUN_GAP) a--;
+    let b = i;
+    while (b + 1 < words.length && words[b + 1].t - words[b].e < RUN_GAP) b++;
+    const start = words[a].t;
+    const end = words[b].e;
+    if (t > end + TURN_OUT) continue;
+    const w = Math.min(1, (t - start) / TURN_IN, (end + TURN_OUT - t) / TURN_OUT);
+    if (w > 0) out.push({ id, w: w * w * (3 - 2 * w) });
+  }
+  return out;
+}
+
+/**
+ * How far a listener's head turns toward whoever is talking near them: up to 0.8 rad either way, none if the talker is
+ * behind them or more than 6 m off. A person listens; they don't stare at the camera.
+ */
+function listenYaw(id: string, x: number, z: number, facing: number, talkers: { id: string; w: number }[], plan: ShortPlan, t: number): number {
+  let best = 0;
+  let near = Infinity;
+  for (const k of talkers) {
+    if (k.id === id) return 0;
+    const d = plan.script.actors.find((a) => a.id === k.id);
+    if (!d) continue;
+    const q = placeAt(d.path, t);
+    const dist = Math.hypot(q.x - x, q.z - z);
+    if (dist > 6 || dist < 0.2 || dist >= near) continue;
+    let diff = Math.atan2(q.x - x, q.z - z) - facing;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    if (Math.abs(diff) > 2.2) continue;
+    near = dist;
+    best = Math.max(-0.8, Math.min(0.8, diff)) * k.w;
+  }
+  return best;
+}
+
 function animatePeople(plan: ShortPlan, t: number, dt: number, prop: (id: string) => THREE.Object3D | null, last: Map<string, { x: number; z: number }>): void {
+  const talkers = talkersAt(plan, t);
   for (const def of plan.script.actors) {
     const root = prop(def.id);
     const rig = root?.userData.rig as Rig | undefined;
@@ -178,6 +230,9 @@ function animatePeople(plan: ShortPlan, t: number, dt: number, prop: (id: string
       const k = a.since / BLEND;
       pose = blend(actPose(a.prev, a.prevSince, t), pose, k * k * (3 - 2 * k));
     }
+    // listening: the head turned toward whoever is talking nearby
+    const yaw = listenYaw(def.id, p.x, p.z, root!.rotation.y, talkers, plan, t);
+    if (yaw) pose = { ...pose, head: [pose.head[0], pose.head[1] + yaw, pose.head[2]] };
     const walking = p.y > 0.03 || NO_STEPS.has(act) ? 0 : Math.min(1, speed / (1.4 * scale));
     rig.apply(walkOver(pose, rig.phase, walking, !ARMS_HELD.has(act)));
     rig.setBall(ballAt(act, a?.since ?? t), t);

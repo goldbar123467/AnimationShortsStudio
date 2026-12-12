@@ -142,6 +142,8 @@ export interface Wipe {
 
 /** A face's height on a rig of scale 1 (the eyes), m. */
 export const FACE_H = 1.62;
+/** How far a seated act lowers someone's eyes (the rig's `SIT_Y`), at scale 1. */
+const SIT_DROP = 0.22;
 /** How far a hat reaches above the eyes on a rig of scale 1 (a mitre's tip), m: a framing keeps it in. */
 export const HAT_ROOM = 0.82;
 
@@ -215,6 +217,8 @@ export const toward = (x0: number, z0: number, x1: number, z1: number) => Math.a
 interface Live {
   def: ActorDef;
   scale: number;
+  /** Built from a look (a person), not a `prop:` (a desk, a car): only people count as standing in a shot's way. */
+  person: boolean;
 }
 
 export class Director {
@@ -308,7 +312,7 @@ export class Director {
   actor(id: string, look: string | Look, x: number, z: number, face: number, o: { scale?: number; from?: number; until?: number; y?: number } = {}): this {
     const def: ActorDef = { id, prop: id, path: [{ t: 0, x, z, y: o.y, face }], clips: [], from: o.from, until: o.until };
     if (o.scale) def.scale = o.scale;
-    this.cast.set(id, { def, scale: o.scale ?? 1 });
+    this.cast.set(id, { def, scale: o.scale ?? 1, person: typeof look !== 'string' || !look.startsWith('prop:') });
     this.looks[id] = { look, scale: o.scale };
     return this;
   }
@@ -477,7 +481,90 @@ export class Director {
   eyes(id: string, t = this.t): V3 {
     const p = this.pos(id, t);
     const s = this.cast.get(id)!.scale;
-    return [p.x, this.ground + p.y + FACE_H * s, p.z];
+    // a seated act lowers the body by the rig's sitting drop: frame a seated face where it is, not where it would stand
+    // the latest act by time (mid-plan the keys are still in the order they were written)
+    let act = 'idle';
+    let when = -Infinity;
+    for (const k of this.acts[id] ?? []) if (k.t <= t && k.t >= when) [act, when] = [k.v, k.t];
+    const sitting = /^sit|^gaming$|^ride$|^rideUp$/.test(act) ? SIT_DROP : 0;
+    return [p.x, this.ground + p.y + (FACE_H - sitting) * s, p.z];
+  }
+
+  /**
+   * A two-shot: both people's faces in one vertical frame, from the side they both face, the camera back far enough
+   * that they fit with `margin` m to spare either side. `ly` lowers the aim to take in more of their bodies.
+   */
+  two(a: string, b: string, t: number, o: { fov?: number; margin?: number; h?: number; ly?: number; sy?: number; turn?: number } = {}): CamKey {
+    const ea = this.eyes(a, t);
+    const eb = this.eyes(b, t);
+    const fov = o.fov ?? 50;
+    const mid: V3 = [(ea[0] + eb[0]) / 2, (ea[1] + eb[1]) / 2, (ea[2] + eb[2]) / 2];
+    const dx = eb[0] - ea[0];
+    const dz = eb[2] - ea[2];
+    const apart = Math.hypot(dx, dz) || 0.01;
+    // the line between them, turned a quarter: the side both of them face (their facings summed)
+    let nx = -dz / apart;
+    let nz = dx / apart;
+    const fa = this.facing(a, t);
+    const fb = this.facing(b, t);
+    if (nx * (Math.sin(fa) + Math.sin(fb)) + nz * (Math.cos(fa) + Math.cos(fb)) < 0) [nx, nz] = [-nx, -nz];
+    // a 9:16 frame is narrow: its half width at distance d is d * tan(fov / 2) * 9 / 16
+    const halfW = apart / 2 + (o.margin ?? 0.55);
+    const dist = Math.max(1.6, halfW / (Math.tan(((fov / 2) * Math.PI) / 180) * (9 / 16)));
+    // straight on if nobody stands in the way, else swung a little round or lifted over their heads
+    const tries = o.turn !== undefined ? [[o.turn, 0]] : [[0, 0], [-0.35, 0], [0.35, 0], [0, 0.7], [-0.6, 0.5], [0.6, 0.5], [0, 1.3]];
+    let p: V3 = [0, 0, 0];
+    for (const [turn, lift] of tries) {
+      const cx = nx * Math.cos(turn) + nz * Math.sin(turn);
+      const cz = -nx * Math.sin(turn) + nz * Math.cos(turn);
+      p = [mid[0] + cx * dist, mid[1] + (o.h ?? 0.1) + lift, mid[2] + cz * dist];
+      if (!this.blocked(p, [ea, eb], [a, b], t)) break;
+    }
+    return { t, p, l: aimAt(p, [mid[0], mid[1] - (o.ly ?? 0.35) - (p[1] - mid[1] - (o.h ?? 0.1)) * 0.4, mid[2]], fov, o.sy ?? 0.25), fov };
+  }
+
+  /**
+   * Whether anyone but `skip` stands between the camera at `p` and any of `faces` at `t`: any point of their body, from
+   * the knees to the top of the head, within 0.4 m of a line of sight.
+   */
+  blocked(p: V3, faces: V3[], skip: string[], t: number): boolean {
+    for (const [id, a] of this.cast) {
+      if (skip.includes(id) || !a.person) continue;
+      if ((a.def.from !== undefined && t < a.def.from) || (a.def.until !== undefined && t >= a.def.until)) continue;
+      const e = this.eyes(id, t);
+      const s = a.scale;
+      for (const f of faces)
+        for (const h of [0.45, 0.9, 1.3, FACE_H, FACE_H + 0.2]) {
+          // the point on the body at this height, and its nearest point on the line from the camera to the face
+          const q: V3 = [e[0], e[1] - (FACE_H - h) * s + 0.1 * s, e[2]];
+          const d: V3 = [f[0] - p[0], f[1] - p[1], f[2] - p[2]];
+          const len2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+          const u = ((q[0] - p[0]) * d[0] + (q[1] - p[1]) * d[1] + (q[2] - p[2]) * d[2]) / len2;
+          if (u <= 0.02 || u >= 0.95) continue;
+          if (Math.hypot(p[0] + d[0] * u - q[0], p[1] + d[1] * u - q[1], p[2] + d[2] * u - q[2]) < 0.4 * s) return true;
+        }
+    }
+    return false;
+  }
+
+  /**
+   * Over the shoulder: behind `from`, a little to their side and above, looking at `to`'s face, `from`'s head and
+   * shoulder in the near edge of the frame. `side` 1 puts the camera over their right shoulder, -1 their left.
+   */
+  ots(from: string, to: string, t: number, o: { fov?: number; back?: number; side?: 1 | -1; h?: number; sy?: number } = {}): CamKey {
+    const ef = this.eyes(from, t);
+    const et = this.eyes(to, t);
+    const dx = et[0] - ef[0];
+    const dz = et[2] - ef[2];
+    const apart = Math.hypot(dx, dz) || 0.01;
+    const ux = dx / apart;
+    const uz = dz / apart;
+    const back = o.back ?? 0.9;
+    const side = (o.side ?? 1) * 0.45;
+    // their right is the line to the other person turned a quarter clockwise
+    const p: V3 = [ef[0] - ux * back - uz * side, ef[1] + (o.h ?? 0.15), ef[2] - uz * back + ux * side];
+    const fov = o.fov ?? 46;
+    return { t, p, l: aimAt(p, et, fov, o.sy ?? 0.2), fov };
   }
 
   /**
