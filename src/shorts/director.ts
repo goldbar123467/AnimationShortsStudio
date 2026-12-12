@@ -699,7 +699,7 @@ export class Director {
     let act = 'idle';
     let when = -Infinity;
     for (const k of this.acts[id] ?? []) if (k.t <= t && k.t >= when) [act, when] = [k.v, k.t];
-    const sitting = /^sit|^gaming$|^ride$|^rideUp$/.test(act) ? SIT_DROP : 0;
+    const sitting = /^sit|^(gaming|ride|rideUp|slam|scribble|sleepWrite|paperUp|read|type|shrink)$/.test(act) ? SIT_DROP : 0;
     return [p.x, this.ground + p.y + (FACE_H - sitting) * s, p.z];
   }
 
