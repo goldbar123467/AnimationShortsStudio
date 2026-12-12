@@ -212,7 +212,7 @@ import gem from './models/gem.json';
 props: { gem: () => model(gem as ModelData) },
 ```
 
-Glowing parts (`emit`) keep their glow and are not counted by `clips`. Booleans, bevels and other modifiers are applied at export.
+Glowing parts (`emit`) keep their glow and are not counted by `clips`. Booleans, bevels and other modifiers are applied at export. A color's parts are one mesh, so `clips` measures one box round all of them; for something a person sits in or stands among (a chair, a fence, a cart), build it with `model(data, { pieces: true })`, and each separate piece is its own mesh and its own box.
 
 The helpers build the usual pieces in a line each: `s.box(x, y, z, w, d, h, m, soft=0.04)` (a box standing on z, its edges bevelled so they catch the light), `s.cyl(x, y, z, r, h, m)` (a cylinder, or a cone with `r2`), `s.gable(x0, x1, y0, y1, z, h, m)` and `s.hip(...)` (roofs), `s.bevel(ob)`, `s.smooth(ob)`. A bevel is what most lifts a model from a stack of boxes: give every solid one, a few centimetres wide.
 

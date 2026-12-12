@@ -31,6 +31,9 @@ What clipped before, and what fixed it:
 - **Paths**: a `walk` is a straight line from where they are now. Check it passes nobody: people, posts, desks, the goal. A doorway or a pair of posts only if the shoulders and arms fit.
 - **Dives, knee slides, upside-down acts**: they sink into the ground. A hop or a cheer instead, or set `y` and measure.
 - **Runners side by side**: arms swing wide. Start them a metre and a half apart, and have the second one set off a beat later.
+- **In a chair made in Blender**: a model's color is one mesh, so `clips` saw a grandma inside the whole rocking chair's box. `model(data, { pieces: true })` makes each piece (seat, arms, back, runners) its own box; then sit them on the cushion and measure.
+- **Something small on a ledge** (a bird on a wall): a `hop` starts from the ground, so it dropped the bird to the street. Two `arc`s from the ledge's height, up then down.
+- **A waving arm over a neighbour**: `wave` lifts the right arm up and across; a kid beside the waver's right side gets it through the head. 1.25 m between them.
 - **Cuts**: an act that starts where someone was cut to a new place doesn't blend from the last one (`src/shorts/short.ts`), so a seated pose never half-stands on the playground. Don't change an act just before a cut to work round it.
 
 ## 3. Every shot, every second
