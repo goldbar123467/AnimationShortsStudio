@@ -130,9 +130,67 @@ export interface ShortPlan {
   grades: { from: number; until: number }[];
   /** Wipes across a cut to a new place: an iris closing to black and opening, or a panel swiping over (`Director.wipe`). */
   wipes?: Wipe[];
+  /** Reaction marks by people's heads (`Director.mark`). */
+  marks?: Mark[];
+  /** The picture's grades (`Director.grade`), hits (`impact`), speed lines (`speed`) and how dark its corners are. */
+  tints?: { at: number; kind: GradeKind; fade: number }[];
+  impacts?: Impact[];
+  speeds?: Speed[];
+  vignette?: number;
 }
 
 /** A transition drawn over the picture (under the words), centered on a cut at `at`, `dur` long in all. */
+/** The opening title's letters land one after another, a line after the line before (s). */
+export const TITLE_LETTER = 0.045;
+export const TITLE_LINE = 0.3;
+
+/** A cartoon's reaction marks by a head (`Director.mark`). */
+export type MarkKind = 'exclaim' | 'question' | 'anger' | 'sweat' | 'sparkle' | 'hearts' | 'zzz' | 'idea' | 'dizzy' | 'gloom' | 'notes';
+
+export interface Mark {
+  id: string;
+  kind: MarkKind;
+  at: number;
+  dur: number;
+  /** Which side of the head (1 their left as we look at them, -1 the other). */
+  side?: 1 | -1;
+}
+
+/** The sound each mark makes as it pops in (the mixer's), if any. */
+export const MARK_SOUND: Record<MarkKind, string | null> = {
+  exclaim: 'ding',
+  question: 'huh',
+  anger: 'vein',
+  sweat: 'drip',
+  sparkle: 'twinkle',
+  hearts: 'aww',
+  zzz: null,
+  idea: 'bulb',
+  dizzy: 'tweet',
+  gloom: 'gloom',
+  notes: null,
+};
+
+/** A color grade over the picture (`Director.grade`): warm, cool, a blue night, a pink dream, desaturated gloom, red heat, gold. */
+export type GradeKind = 'none' | 'warm' | 'cool' | 'night' | 'dream' | 'gloom' | 'hot' | 'gold';
+
+/** A hit: a white flash, manga focus lines in from the edges, the camera jolted (`Director.impact`). */
+export interface Impact {
+  at: number;
+  dur: number;
+  color: string;
+}
+
+/** Anime speed lines streaming in from the edges (`Director.speed`). */
+export interface Speed {
+  from: number;
+  until: number;
+  color: string;
+}
+
+/** How a shot whose camera stands still is moved (`Director.shot`). */
+export type Move = 'push' | 'pull' | 'drift' | 'hold';
+
 export interface Wipe {
   at: number;
   dur: number;
@@ -241,6 +299,15 @@ export class Director {
   private readonly fx: FxCue[] = [];
   private readonly fades: Fade[] = [];
   private readonly wipes: Wipe[] = [];
+  private readonly moves = new Map<Shot, Move>();
+  private readonly marks: Mark[] = [];
+  /** Where hops come down: a person's kicks up dust with a thud (`plan`). */
+  private readonly landings: { id: string; t: number; x: number; z: number }[] = [];
+  private readonly tints: { at: number; kind: GradeKind; fade: number }[] = [];
+  private readonly impacts: Impact[] = [];
+  private readonly speeds: Speed[] = [];
+  private vignette_ = 0.3;
+  private camera_ = { push: 0.025, max: 0.08, sway: 1 };
   private readonly cues: Record<string, Key<number>[]> = {};
   private title_?: ShortPlan['opening'];
   private set_: string | undefined;
@@ -394,6 +461,7 @@ export class Director {
   hop(id: string, x: number, z: number, dur: number, height: number, o: { at?: number; face?: number | string } = {}): this {
     const at = o.at ?? this.t;
     const p = this.pos(id, at);
+    this.landings.push({ id, t: at + dur, x, z });
     this.key(id, { t: at, x: p.x, z: p.z, face: WALK });
     const n = 10;
     for (let i = 1; i <= n; i++) {
@@ -452,10 +520,102 @@ export class Director {
 
   // ---- the camera
 
-  /** A shot from `at` (its first key's time): its keys, on the set in use (`useSet`). */
-  shot(name: string, cam: CamKey[], shake = 0): this {
-    this.shots.push({ at: cam[0].t, name, cam, shake: shake || undefined, set: this.set_ });
+  /**
+   * A shot from `at` (its first key's time): its keys, on the set in use (`useSet`). A shot whose camera stands still
+   * is given a move when the plan is made (`move`: a slow `push` in, the default; a `pull` out to the framing; a
+   * `drift` sideways round what it looks at; `hold` for none), with a faint handheld sway: a locked-off camera reads
+   * as a slide, not a film.
+   */
+  shot(name: string, cam: CamKey[], shake = 0, o: { move?: Move } = {}): this {
+    const sh: Shot = { at: cam[0].t, name, cam, shake: shake || undefined, set: this.set_ };
+    this.shots.push(sh);
+    if (o.move) this.moves.set(sh, o.move);
     return this;
+  }
+
+  /**
+   * A reaction mark by someone's head from `at` for `dur` s (see `MarkKind`), with its sound unless `sound` is 0 (or
+   * at that volume).
+   */
+  mark(id: string, kind: MarkKind, at = this.t, dur = 1.2, o: { side?: 1 | -1; sound?: number } = {}): this {
+    this.marks.push({ id, kind, at, dur, side: o.side });
+    const snd = MARK_SOUND[kind];
+    if (snd && o.sound !== 0) this.sfx(snd, at, o.sound ?? 0.5);
+    return this;
+  }
+
+  /** The picture's grade from `at`, crossfading from the one before over `fade` s (`none` for the plain picture). */
+  grade(kind: GradeKind, at = this.t, fade = 0.5): this {
+    this.tints.push({ at, kind, fade });
+    return this;
+  }
+
+  /** How dark the picture's corners are (0 none; 0.3 the default). */
+  vignette(v: number): this {
+    this.vignette_ = v;
+    return this;
+  }
+
+  /**
+   * A hit at `at`: a white flash, focus lines in from the edges for `dur` s, the camera jolted by `shake`, and a
+   * smack (or `sound`, or none with `null`).
+   */
+  impact(at: number, o: { dur?: number; color?: string; shake?: number; sound?: string | null; vol?: number } = {}): this {
+    this.impacts.push({ at, dur: o.dur ?? 0.4, color: o.color ?? '#ffffff' });
+    if (o.shake !== 0) this.fx.push({ at, kind: 'jolt', r: o.shake ?? 0.6 });
+    if (o.sound !== null) this.sfx(o.sound ?? 'smack', at, o.vol ?? 0.6);
+    return this;
+  }
+
+  /** Speed lines streaming in from the edges from `from` to `until` (a sprint, a rush, a big moment). */
+  speed(from: number, until: number, color = '#ffffff'): this {
+    this.speeds.push({ from, until, color });
+    return this;
+  }
+
+  /** How still shots move: `push` the share of the distance a push covers a second (and `max` in all), `sway` the handheld's size (0 for none). */
+  camera(o: { push?: number; max?: number; sway?: number }): this {
+    this.camera_ = { ...this.camera_, ...o };
+    return this;
+  }
+
+  /** A still shot's keys made into a move from its start to `end`, sampled every quarter second (see `shot`). */
+  private moving(sh: Shot, end: number): CamKey[] {
+    const k0 = sh.cam[0];
+    const still = sh.cam.every((k) => k.p.every((v, j) => Math.abs(v - k0.p[j]) < 1e-4) && k.l.every((v, j) => Math.abs(v - k0.l[j]) < 1e-4) && (k.fov ?? 40) === (k0.fov ?? 40));
+    const move = this.moves.get(sh) ?? 'push';
+    const len = end - sh.at;
+    if (!still || move === 'hold' || len < 0.4) return sh.cam;
+    const { push, max, sway } = this.camera_;
+    const d = [k0.p[0] - k0.l[0], k0.p[1] - k0.l[1], k0.p[2] - k0.l[2]];
+    const dist = Math.hypot(d[0], d[1], d[2]);
+    const flat = Math.hypot(d[0], d[2]) || 1;
+    // sideways, level: the camera's right
+    const side = [-d[2] / flat, 0, d[0] / flat];
+    const amount = Math.min(max, push * len);
+    // each shot sways its own way: seeded by its start
+    const seed = sh.at * 7.13;
+    const n = (u: number, o: number) => Math.sin(u * 0.83 + seed + o) * 0.6 + Math.sin(u * 1.71 + seed * 1.3 + o * 2.1) * 0.4;
+    const keys: CamKey[] = [];
+    const steps = Math.max(2, Math.ceil(len / 0.25));
+    for (let i = 0; i <= steps; i++) {
+      const t = sh.at + (len * i) / steps;
+      // already moving at the cut, settling into the end
+      const k = 1 - Math.pow(1 - i / steps, 1.6);
+      let s = 1;
+      let x = 0;
+      if (move === 'push') s = 1 - amount * k;
+      else if (move === 'pull') s = 1 - amount * (1 - k);
+      else x = dist * amount * 0.9 * (k - 0.5) * 2;
+      const wob = sway * dist * 0.01;
+      // a push rises with itself so the frame's top edge stays where it was: the closer frame loses the legs, not the
+      // top of a head or a crown
+      const up = dist * Math.tan(((k0.fov ?? 40) * Math.PI) / 360) * (1 - s);
+      const p: V3 = [k0.l[0] + d[0] * s + side[0] * x, k0.l[1] + d[1] * s + up, k0.l[2] + d[2] * s + side[2] * x];
+      const l: V3 = [k0.l[0] + side[0] * (x * 0.4 + n(t, 0) * wob), k0.l[1] + up + n(t, 3) * wob * 0.7, k0.l[2] + side[2] * (x * 0.4 + n(t, 0) * wob)];
+      keys.push({ t, p, l, fov: k0.fov });
+    }
+    return keys;
   }
 
   /** The set the next shots are on. */
@@ -494,10 +654,10 @@ export class Director {
    * A two-shot: both people's faces in one vertical frame, from the side they both face, the camera back far enough
    * that they fit with `margin` m to spare either side. `ly` lowers the aim to take in more of their bodies.
    */
-  two(a: string, b: string, t: number, o: { fov?: number; margin?: number; h?: number; ly?: number; sy?: number; turn?: number } = {}): CamKey {
+  two(a: string, b: string, t: number, o: { fov?: number; margin?: number; h?: number; ly?: number; sy?: number; turn?: number; far?: number } = {}): CamKey {
     const ea = this.eyes(a, t);
     const eb = this.eyes(b, t);
-    const fov = o.fov ?? 50;
+    let fov = o.fov ?? 50;
     const mid: V3 = [(ea[0] + eb[0]) / 2, (ea[1] + eb[1]) / 2, (ea[2] + eb[2]) / 2];
     const dx = eb[0] - ea[0];
     const dz = eb[2] - ea[2];
@@ -510,7 +670,12 @@ export class Director {
     if (nx * (Math.sin(fa) + Math.sin(fb)) + nz * (Math.cos(fa) + Math.cos(fb)) < 0) [nx, nz] = [-nx, -nz];
     // a 9:16 frame is narrow: its half width at distance d is d * tan(fov / 2) * 9 / 16
     const halfW = apart / 2 + (o.margin ?? 0.55);
-    const dist = Math.max(1.6, halfW / (Math.tan(((fov / 2) * Math.PI) / 180) * (9 / 16)));
+    let dist = Math.max(1.6, halfW / (Math.tan(((fov / 2) * Math.PI) / 180) * (9 / 16)));
+    // in a room the camera can only stand so far back (`far`, to its wall): there the lens widens instead
+    if (o.far !== undefined && dist > o.far) {
+      dist = o.far;
+      fov = Math.min(80, (2 * Math.atan(halfW / (dist * (9 / 16))) * 180) / Math.PI);
+    }
     // straight on if nobody stands in the way, else swung a little round or lifted over their heads
     const tries = o.turn !== undefined ? [[o.turn, 0]] : [[0, 0], [-0.35, 0], [0.35, 0], [0, 0.7], [-0.6, 0.5], [0.6, 0.5], [0, 1.3]];
     let p: V3 = [0, 0, 0];
@@ -659,6 +824,12 @@ export class Director {
 
   title(text: string, at: number, dur: number): this {
     this.title_ = { at, dur, text };
+    // its letters slam in one by one (captions.ts): a rush of air into a hit as the last line lands
+    const lines = text.split('\n');
+    const landed = at + (lines.length - 1) * TITLE_LINE + lines[lines.length - 1].length * TITLE_LETTER + 0.12;
+    this.sfx('whoosh', Math.max(0, at - 0.1), 0.35);
+    this.sfx('smack', landed, 0.55);
+    this.fx.push({ at: landed, kind: 'jolt', r: 0.5 });
     return this;
   }
 
@@ -677,10 +848,20 @@ export class Director {
     for (const k of Object.values(this.faces)) byT(k);
     for (const k of Object.values(this.hats)) byT(k);
     for (const k of Object.values(this.cues)) byT(k);
+    // a person landing from a hop kicks up a little dust, with a soft thud
+    for (const l of this.landings) {
+      if (!this.acts[l.id] || l.t > dur) continue;
+      const s = this.cast.get(l.id)?.scale ?? 1;
+      this.fx.push({ at: l.t, kind: 'dust', x: l.x, z: l.z, r: 0.5 * s });
+      this.sfx('thud', l.t, 0.3);
+    }
+    this.landings.length = 0;
+    byAt(this.shots);
+    const shots = this.shots.map((sh, i) => ({ ...sh, cam: this.moving(sh, this.shots[i + 1]?.at ?? dur) }));
     const script: CutsceneScript = {
       id: this.id,
       dur,
-      shots: byAt(this.shots),
+      shots,
       actors: [...this.cast.values()].map((a) => a.def),
       lines: [],
       fx: byAt(this.fx),
@@ -711,6 +892,11 @@ export class Director {
       boss: this.boss_,
       grades: this.grades,
       wipes: byAt(this.wipes),
+      marks: byAt(this.marks),
+      tints: byAt(this.tints),
+      impacts: byAt(this.impacts),
+      speeds: this.speeds.sort((a, b) => a.from - b.from),
+      vignette: this.vignette_,
       tag: this.tag_,
     };
   }

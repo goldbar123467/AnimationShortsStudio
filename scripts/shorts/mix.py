@@ -952,6 +952,116 @@ def swish():
 SFX["swish"] = swish
 
 
+# The reaction marks' sounds (Director.mark): each small and quick, under the voices.
+
+
+def ding():
+    """A "!": a bright metal zing up into a ring."""
+    t = t_of(0.7)
+    f = 1500 + 1100 * np.clip(t / 0.04, 0, 1)
+    zing = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / 0.05) * 0.35
+    ring = np.zeros(len(t))
+    place(ring, bell(midi(98), 0.65), 0.02, 0.5)
+    place(ring, bell(midi(105), 0.55), 0.03, 0.3)
+    return zing + ring[: len(t)]
+
+
+def huh():
+    """A "?": a soft boop that slides up and wobbles."""
+    t = t_of(0.32)
+    f = (300 + 320 * (t / 0.32) ** 1.4) * (1 + 0.02 * np.sin(2 * np.pi * 9 * t))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    return (np.sin(ph) + 0.25 * np.sin(2 * ph)) * env(len(t), 0.01, 0.08) * 0.55
+
+
+def vein():
+    """An anger mark: a vein throbbing, three tight low pulses."""
+    out = np.zeros(int(0.5 * SR))
+    for i in range(3):
+        t = t_of(0.09)
+        f = 140 - 60 * (t / 0.09)
+        burst = np.tanh(3 * np.sin(2 * np.pi * np.cumsum(f) / SR)) * np.exp(-t / 0.035)
+        place(out, burst * (0.6 - i * 0.12), i * 0.12)
+    return out
+
+
+def drip():
+    """A sweat drop: a water plink, its pitch jumping up."""
+    t = t_of(0.18)
+    f = 700 + 1600 * np.clip(t / 0.025, 0, 1)
+    return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / 0.045) * env(len(t), 0.001, 0.03) * 0.6
+
+
+def twinkle():
+    """Sparkles: a quick run of high bells."""
+    out = np.zeros(int(1.2 * SR))
+    for i, m in enumerate((100, 104, 107, 112, 107)):
+        place(out, bell(midi(m), 0.6), i * 0.06, 0.28 - i * 0.03)
+    return out
+
+
+def aww():
+    """Hearts: a warm little rise on soft bells."""
+    out = np.zeros(int(1.4 * SR))
+    for i, m in enumerate((79, 83, 86, 91)):
+        place(out, bell(midi(m), 0.9), i * 0.1, 0.32)
+    return out
+
+
+def bulb():
+    """An idea: a clear ding with its fifth."""
+    out = np.zeros(int(1.3 * SR))
+    place(out, bell(midi(91), 1.1), 0, 0.55)
+    place(out, bell(midi(98), 1.0), 0.05, 0.4)
+    place(out, pop(), 0, 0.3)
+    return out
+
+
+def tweet():
+    """Dizzy: little birds going round, quick high chirps."""
+    out = np.zeros(int(1.1 * SR))
+    for i in range(6):
+        t = t_of(0.07)
+        f = 3200 + 900 * np.sin(2 * np.pi * 40 * t) - 1200 * (t / 0.07)
+        place(out, np.sin(2 * np.pi * np.cumsum(f) / SR) * env(len(t), 0.004, 0.02) * 0.22, i * 0.16 + (i % 2) * 0.05)
+    return out
+
+
+def gloom():
+    """Gloom: a low muted fall, dun... dun."""
+    out = np.zeros(int(1.5 * SR))
+    for i, m in enumerate((50, 46)):
+        t = t_of(0.6)
+        f = midi(m) * (1 - 0.04 * t)
+        tone = lp(saw(f, t, 12), 500) * np.exp(-t / 0.35) * env(len(t), 0.02, 0.1)
+        place(out, tone * 0.55, i * 0.45)
+    return out
+
+
+SFX["ding"] = ding
+SFX["huh"] = huh
+SFX["vein"] = vein
+SFX["drip"] = drip
+SFX["twinkle"] = twinkle
+SFX["aww"] = aww
+SFX["bulb"] = bulb
+SFX["tweet"] = tweet
+SFX["gloom"] = gloom
+
+
+def smack():
+    """A cartoon hit: a deep thump under a sharp crack and a short ring of air."""
+    t = t_of(0.5)
+    f = 48 + 110 * np.exp(-t / 0.025)
+    thump = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / 0.12)
+    crack = hp(noise(len(t)), 1800) * np.exp(-t / 0.012)
+    air = bp(noise(len(t)), 500, 2500) * np.exp(-t / 0.09) * 0.25
+    return np.tanh(1.6 * (thump * 0.9 + crack * 0.8 + air)) * 0.8
+
+
+SFX["smack"] = smack
+
+
 # ---- each place's background sound (`AirKind`, src/shorts/short.ts): made for the stretch it lasts, at a set level
 
 

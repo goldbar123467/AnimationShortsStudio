@@ -81,7 +81,7 @@ export interface LineCue {
 /** A look: a burst, a slash, a ring, a shockwave, an arrow between two actors, the hammer's light. */
 export interface FxCue {
   at: number;
-  kind: 'slash' | 'cross' | 'burst' | 'frost' | 'shatter' | 'ring' | 'blink' | 'sparks' | 'arrow' | 'flash' | 'snowblast' | 'poof';
+  kind: 'slash' | 'cross' | 'burst' | 'frost' | 'shatter' | 'ring' | 'blink' | 'sparks' | 'arrow' | 'flash' | 'snowblast' | 'poof' | 'jolt' | 'dust';
   /** At an actor (its feet, or its hand with `hand`), else at (x, z). */
   actor?: string;
   hand?: 'L' | 'R';

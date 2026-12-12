@@ -7,9 +7,10 @@
 import type * as THREE from 'three';
 import type { FilmDef } from '../engine/define';
 import type { CutSet } from '../engine/set';
-import { placeAt } from '../engine/script';
+import { camAt, placeAt, shotAt } from '../engine/script';
 import { drawShort } from './captions';
-import { keyAt, keySince, type ShortLine, type ShortPlan, type SoundCue, type Speaker, type Voiced } from './director';
+import { makeMark, poseMark } from './marks';
+import { keyAt, keySince, type Mark, type ShortLine, type ShortPlan, type SoundCue, type Speaker, type Voiced } from './director';
 import { makeProp } from './props';
 import { ARMS_HELD, actPose, ballAt, blend, makeChar, walkOver, type Face, type HatKind, type Rig } from './rig';
 import { arenaSet, classroomSet, clubroomSet, playgroundSet } from './sets/school';
@@ -123,6 +124,60 @@ export function airOf(def: Pick<ShortDef, 'air'>, set: string): AirKind {
 }
 
 /**
+ * The sound of people moving near the camera: a step each time a foot comes down (as the rig's walk puts it down),
+ * louder the nearer they are, and a whoosh as someone rushes past; no steps for a seated or flying act, a jump to a
+ * new place, or where the short has steps of its own.
+ */
+export function foley(def: ShortDef & { planned: ShortPlan }): SoundCue[] {
+  const p = def.planned;
+  const out: SoundCue[] = [];
+  const fps = 30;
+  const own = p.sounds.filter((x) => x.name === 'step').map((x) => x.at);
+  for (const a of p.script.actors) {
+    // people act; a desk or a ball does not
+    if (!p.acts[a.id]) continue;
+    const scale = a.scale ?? 1;
+    let prev = placeAt(a.path, 0);
+    let phase = 0;
+    let foot = 0;
+    let rushed = -9;
+    let fast = 0;
+    for (let i = 1; i <= Math.ceil(p.dur * fps); i++) {
+      const t = i / fps;
+      const q = placeAt(a.path, t);
+      const moved = Math.hypot(q.x - prev.x, q.z - prev.z);
+      const through = Math.hypot(moved, q.y - prev.y);
+      prev = q;
+      if (through * fps > 14 || (a.from !== undefined && t < a.from) || (a.until !== undefined && t > a.until)) continue;
+      // someone rushing past (a dash, a leap, a fall) moves the air: fast for a few frames, not a nudge to a new mark
+      fast = through * fps > 4.5 ? fast + 1 : 0;
+      if (fast === 4 && t - rushed > 1.2) {
+        const cam = camAt(shotAt(p.script, t), t);
+        const dist = Math.hypot(q.x - cam.p[0], q.z - cam.p[2]);
+        if (dist < 12) {
+          out.push({ at: t - 3 / fps, name: 'whoosh', vol: 0.3 * Math.min(1, (12 - dist) / 6) });
+          rushed = t;
+        }
+      }
+      phase += (moved / (1.3 * scale)) * Math.PI;
+      const now = Math.floor(phase / Math.PI);
+      if (now === foot) continue;
+      foot = now;
+      const act = keySince(p.acts[a.id], t)?.v ?? 'idle';
+      if (q.y > 0.03 || NO_STEPS.has(act) || moved * fps < 0.45 * scale) continue;
+      const cam = camAt(shotAt(p.script, t), t);
+      const dist = Math.hypot(q.x - cam.p[0], q.z - cam.p[2]);
+      const vol = 0.3 * Math.max(0, Math.min(1, (10 - dist) / 6)) * Math.min(1, scale + 0.2);
+      if (vol < 0.04 || own.some((x) => Math.abs(x - t) < 0.2)) continue;
+      out.push({ at: t, name: 'step', vol });
+    }
+  }
+  // two people rushing at once is one rush of air
+  out.sort((x, y) => x.at - y.at);
+  return out.filter((c, i) => c.name !== 'whoosh' || !out.slice(0, i).some((o) => o.name === 'whoosh' && c.at - o.at < 0.4));
+}
+
+/**
  * A short's background sound shot by shot (runs of the same kind joined), and a soft swish where it jumps to a new
  * place, unless a sound of its own already lands on that cut.
  */
@@ -203,6 +258,21 @@ function listenYaw(id: string, x: number, z: number, facing: number, talkers: { 
     best = Math.max(-0.8, Math.min(0.8, diff)) * k.w;
   }
   return best;
+}
+
+/** Each mark's sprites, hung from its person's neck the first time they are seen. */
+function animateMarks(plan: ShortPlan, t: number, prop: (id: string) => THREE.Object3D | null, made: Map<Mark, THREE.Group>): void {
+  for (const m of plan.marks ?? []) {
+    let g = made.get(m);
+    if (!g) {
+      const rig = prop(m.id)?.userData.rig as Rig | undefined;
+      if (!rig) continue;
+      g = makeMark(m);
+      rig.neck.add(g);
+      made.set(m, g);
+    }
+    poseMark(g, m, t);
+  }
 }
 
 function animatePeople(plan: ShortPlan, t: number, dt: number, prop: (id: string) => THREE.Object3D | null, last: Map<string, { x: number; z: number }>): void {
@@ -287,12 +357,14 @@ export function defineShort(s: ShortDef): ShortFilm {
         }),
       );
       const last = new Map<string, { x: number; z: number }>();
+      const marks = new Map<Mark, THREE.Group>();
       return {
         sets,
         props,
         score: null,
         animate: (t, dt, prop) => {
           animatePeople(planned, t, dt, prop, last);
+          animateMarks(planned, t, prop, marks);
           s.animate?.(t, dt, prop, planned);
         },
         overlay: (ctx, w, h, t) => drawShort(planned, ctx, w, h, t),

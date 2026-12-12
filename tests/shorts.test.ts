@@ -4,10 +4,10 @@
 
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { chunk, estimate, square } from '../src/shorts/director';
+import { Director, MARK_SOUND, chunk, estimate, square } from '../src/shorts/director';
 import { ACTS, FACES, LOOKS } from '../src/shorts/rig';
 import { PROP_NAMES } from '../src/shorts/props';
-import { airTrack, isShort, type ShortFilm } from '../src/shorts/short';
+import { airTrack, foley, isShort, type ShortFilm } from '../src/shorts/short';
 import { loadFilms } from '../scripts/lib/films';
 
 const mix = readFileSync('scripts/shorts/mix.py', 'utf8');
@@ -72,6 +72,19 @@ describe('story shorts', () => {
     }
   });
 
+  it('makes footsteps and whooshes the mixer has, in order, inside the short', () => {
+    expect(Object.values(MARK_SOUND).every((n) => n === null || sfxNames.has(n))).toBe(true);
+    for (const s of shorts) {
+      const cues = foley(s.short);
+      for (const c of cues) {
+        expect(sfxNames.has(c.name), `${s.id}: ${c.name}`).toBe(true);
+        expect(c.at, s.id).toBeGreaterThanOrEqual(0);
+        expect(c.at, s.id).toBeLessThanOrEqual(s.short.planned.dur);
+      }
+      expect(cues.every((c, i) => i === 0 || c.at >= cues[i - 1].at), s.id).toBe(true);
+    }
+  });
+
   it('uses acts, faces, looks and props that exist', () => {
     for (const s of shorts) {
       const p = s.short.planned;
@@ -102,6 +115,20 @@ describe('the director', () => {
     expect(v.words).toHaveLength(4);
     for (let i = 1; i < v.words.length; i++) expect(v.words[i].t).toBeGreaterThanOrEqual(v.words[i - 1].e);
     expect(v.dur).toBeGreaterThan(v.words.at(-1)!.e);
+  });
+
+  it('moves a still shot in toward what it looks at, keeping the top of the frame, unless held', () => {
+    const d = new Director('t', 'T', { narr: { name: '', voice: 'am_puck', lang: 'en-us', speed: 1, pitch: 0, color: '#ffffff' } }, [{ id: 'L1', who: 'narr', text: 'One two three.' }], {}, {});
+    d.shot('A1 still', [{ t: 0, p: [0, 1.5, 5], l: [0, 1.5, 0], fov: 50 }]);
+    d.shot('A2 held', [{ t: 3, p: [0, 1.5, 5], l: [0, 1.5, 0], fov: 50 }], 0, { move: 'hold' });
+    const [a, b] = d.plan(5).script.shots;
+    expect(a.cam.length).toBeGreaterThan(2);
+    expect(a.cam[0].t).toBe(0);
+    const first = a.cam[0].p;
+    const last = a.cam.at(-1)!.p;
+    expect(Math.hypot(last[0], last[2])).toBeLessThan(Math.hypot(first[0], first[2]) - 0.1);
+    expect(last[1]).toBeGreaterThan(first[1]);
+    expect(b.cam).toHaveLength(1);
   });
 
   it('places a board square by its name', () => {

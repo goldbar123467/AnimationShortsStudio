@@ -1,4 +1,4 @@
-import { levelAt, type Caption, type ShortPlan, type Stamp, type Wipe } from './director';
+import { TITLE_LETTER, TITLE_LINE, levelAt, type Caption, type GradeKind, type ShortPlan, type Stamp, type Wipe } from './director';
 
 /**
  * A story short's screen over the picture, drawn into each frame (the player's `FilmParts.overlay`): its tag at the
@@ -158,25 +158,46 @@ function drawTitle(g: CanvasRenderingContext2D, plan: ShortPlan, w: number, h: n
   if (!ti) return;
   const u = t - ti.at;
   if (u < 0 || u > ti.dur) return;
-  const size = Math.round(w * 0.13);
+  const size = Math.round(w * 0.14);
   const out = clamp((ti.dur - u) / 0.25);
+  const lines = ti.text.split('\n');
+  // the whole title jolts as the last letter lands
+  const landed = (lines.length - 1) * TITLE_LINE + lines[lines.length - 1].length * TITLE_LETTER + 0.12;
+  const jolt = Math.max(0, 1 - (u - landed) / 0.3) * (u > landed ? 1 : 0) * size * 0.06;
   g.save();
   g.globalAlpha = out;
-  g.font = `900 ${size}px ${FONT}`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  const lines = ti.text.split('\n');
+  g.translate(Math.sin(u * 80) * jolt, Math.cos(u * 70) * jolt);
   lines.forEach((line, i) => {
-    const k = pop(u - i * 0.25, 0.2);
-    if (u - i * 0.25 < 0) return;
+    g.font = `900 ${size}px ${FONT}`;
     // a long line shrinks to fit 90% of the frame's width
     const fit = Math.min(size, Math.floor((size * w * 0.9) / Math.max(1, g.measureText(line).width)));
     g.font = `900 ${fit}px ${FONT}`;
+    const y = h * 0.25 + i * size * 1.08;
+    const tilt = -0.05 + Math.sin(t * 2.4 + i) * 0.012;
+    // each letter drops in from big and see-through, one after another, then the line floats
+    const widths = [...line].map((ch) => g.measureText(ch).width);
+    const total = widths.reduce((a, b) => a + b, 0);
+    let x = -total / 2;
     g.save();
-    g.translate(w / 2, h * 0.25 + i * size * 1.05);
-    g.rotate(-0.05 + Math.sin(t * 3 + i) * 0.015);
-    g.scale(k, k);
-    outlined(g, line, 0, 0, fit, i === 0 ? '#ffffff' : LIT);
+    g.translate(w / 2, y);
+    g.rotate(tilt);
+    [...line].forEach((ch, j) => {
+      const k = clamp((u - i * TITLE_LINE - j * TITLE_LETTER) / 0.14);
+      const cx = x + widths[j] / 2;
+      x += widths[j];
+      if (k <= 0 || ch === ' ') return;
+      const e = 1 - Math.pow(1 - k, 3);
+      const s = 1 + 1.8 * (1 - e) + (k >= 1 ? 0 : Math.sin(k * Math.PI) * 0.12);
+      g.save();
+      g.globalAlpha = out * Math.min(1, k * 1.6);
+      g.translate(cx, -fit * 0.6 * (1 - e) + Math.sin(t * 5 + j * 0.7) * fit * 0.015 * e);
+      g.rotate((1 - e) * (j % 2 ? 0.35 : -0.35));
+      g.scale(s, s);
+      outlined(g, ch, 0, 0, fit, i === 0 ? '#ffffff' : LIT);
+      g.restore();
+    });
     g.restore();
   });
   g.restore();
@@ -399,7 +420,122 @@ function drawWipe(g: CanvasRenderingContext2D, wipe: Wipe, w: number, h: number,
   g.restore();
 }
 
+/** Each grade as layers over the picture: a blend mode, a color, how strong. */
+const GRADES: Record<GradeKind, [GlobalCompositeOperation, string, number][]> = {
+  none: [],
+  warm: [['soft-light', '#ffa040', 0.5], ['screen', '#ff9a50', 0.05]],
+  cool: [['soft-light', '#3f7aff', 0.5]],
+  night: [['multiply', '#7080c8', 0.45], ['soft-light', '#20307a', 0.35]],
+  dream: [['soft-light', '#d070ff', 0.45], ['screen', '#ffd0f4', 0.16]],
+  gloom: [['saturation', '#808080', 0.6], ['multiply', '#7a80a0', 0.35]],
+  hot: [['soft-light', '#ff3a1a', 0.55], ['multiply', '#ffb0a0', 0.15]],
+  gold: [['soft-light', '#ffc840', 0.5], ['screen', '#ffe0a0', 0.1]],
+};
+
+function layers(g: CanvasRenderingContext2D, w: number, h: number, kind: GradeKind, a: number) {
+  for (const [op, color, k] of GRADES[kind]) {
+    g.globalCompositeOperation = op;
+    g.globalAlpha = k * a;
+    g.fillStyle = color;
+    g.fillRect(0, 0, w, h);
+  }
+}
+
+/** The grade at `t`, crossfading from the one before. */
+function drawGrade(g: CanvasRenderingContext2D, plan: ShortPlan, w: number, h: number, t: number) {
+  const ts = plan.tints ?? [];
+  let i = -1;
+  for (let j = 0; j < ts.length; j++) if (ts[j].at <= t) i = j;
+  if (i < 0) return;
+  const now = ts[i];
+  const k = clamp((t - now.at) / Math.max(1e-3, now.fade));
+  g.save();
+  if (k < 1 && i > 0) layers(g, w, h, ts[i - 1].kind, 1 - k);
+  layers(g, w, h, now.kind, k);
+  g.restore();
+}
+
+/** The corners darkened, drawing the eye to the middle. */
+function drawVignette(g: CanvasRenderingContext2D, w: number, h: number, v: number) {
+  if (v <= 0) return;
+  const r = Math.hypot(w, h) / 2;
+  const gr = g.createRadialGradient(w / 2, h * 0.45, r * 0.45, w / 2, h * 0.45, r * 1.05);
+  gr.addColorStop(0, 'rgba(0,0,0,0)');
+  gr.addColorStop(1, `rgba(0,0,0,${v})`);
+  g.save();
+  g.fillStyle = gr;
+  g.fillRect(0, 0, w, h);
+  g.restore();
+}
+
+/** A seeded share in [0, 1) for the i-th line of a frame's set of them. */
+const rnd = (i: number, k: number) => {
+  const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+/** Thin wedges in from the edges toward a clear middle: `n` of them, redrawn every other frame. */
+function focusLines(g: CanvasRenderingContext2D, w: number, h: number, seed: number, n: number, color: string, a: number, thick: number, clear: number) {
+  const cx = w / 2;
+  const cy = h * 0.42;
+  const R = Math.hypot(w, h) * 0.6;
+  g.save();
+  g.globalAlpha = a;
+  g.fillStyle = color;
+  for (let i = 0; i < n; i++) {
+    const ang = rnd(i, seed) * Math.PI * 2;
+    const inner = clear * (1 + rnd(i, seed + 1) * 0.7);
+    const half = (0.003 + rnd(i, seed + 2) * 0.012) * thick;
+    const ex = Math.cos(ang);
+    const ey = Math.sin(ang);
+    // an ellipse's clear middle: wider than tall on a tall frame looks round
+    const ix = cx + ex * inner * w * 0.55;
+    const iy = cy + ey * inner * h * 0.4;
+    g.beginPath();
+    g.moveTo(ix, iy);
+    g.lineTo(cx + Math.cos(ang - half) * R, cy + Math.sin(ang - half) * R);
+    g.lineTo(cx + Math.cos(ang + half) * R, cy + Math.sin(ang + half) * R);
+    g.closePath();
+    g.fill();
+  }
+  g.restore();
+}
+
+function drawSpeed(g: CanvasRenderingContext2D, plan: ShortPlan, w: number, h: number, t: number) {
+  for (const sp of plan.speeds ?? []) {
+    if (t < sp.from || t > sp.until) continue;
+    const a = Math.min(1, (t - sp.from) / 0.15, (sp.until - t) / 0.15);
+    focusLines(g, w, h, Math.floor(t * 15), 90, sp.color, 0.75 * a, 1, 0.62);
+  }
+}
+
+function drawImpact(g: CanvasRenderingContext2D, plan: ShortPlan, w: number, h: number, t: number) {
+  for (const im of plan.impacts ?? []) {
+    const u = t - im.at;
+    if (u < 0 || u > im.dur) continue;
+    // a white frame, gone in a few frames
+    const flash = Math.max(0, 1 - u / 0.09);
+    if (flash > 0) {
+      g.save();
+      g.globalAlpha = 0.85 * flash;
+      g.fillStyle = im.color;
+      g.fillRect(0, 0, w, h);
+      g.restore();
+    }
+    // black focus lines with white between, closing in, then thinning out
+    const k = u / im.dur;
+    const a = Math.min(1, (1 - k) / 0.4);
+    focusLines(g, w, h, Math.floor(im.at * 100) + Math.floor(u * 15), 60, '#ffffff', 0.9 * a, 2.2, 0.5 - 0.1 * k);
+    focusLines(g, w, h, Math.floor(im.at * 100) + 7 + Math.floor(u * 15), 70, '#0b0d14', 0.85 * a, 1.6, 0.52 - 0.1 * k);
+  }
+}
+
 export function drawShort(plan: ShortPlan, g: CanvasRenderingContext2D, w: number, h: number, t: number): void {
+  // the picture's finish: its grade, its corners, then the speed lines and hits over it
+  drawGrade(g, plan, w, h, t);
+  drawVignette(g, w, h, plan.vignette ?? 0);
+  drawSpeed(g, plan, w, h, t);
+  drawImpact(g, plan, w, h, t);
   // a flashback's old film goes under the words (they stay in colour), easing in and out over a fifth of a second
   for (const r of plan.grades ?? []) {
     const a = Math.min(1, (t - r.from) / 0.2, (r.until - t) / 0.2);

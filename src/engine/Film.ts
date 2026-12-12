@@ -391,6 +391,14 @@ export class Film {
       case 'flash':
         this.frost = Math.max(this.frost, 3);
         break;
+      case 'dust':
+        // kicked up at the feet: low, the ground's color, quick
+        this.effects.poof(at.x, 0.1 + Math.max(0, at.y), at.z, r, c.color ?? '#d9cfbf', 0.55);
+        break;
+      case 'jolt':
+        // a hit: the camera knocked, settling (r is how hard)
+        this.shake = Math.max(this.shake, c.r ?? 0.5);
+        break;
       case 'poof':
         // round smoke at body height, a few small sparkles through it
         this.effects.poof(at.x, Math.max(0.6, at.y), at.z, r, c.color ?? '#f4f4f8');
