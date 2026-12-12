@@ -19,7 +19,21 @@ The format is [docs/story-shorts.md](../../../docs/story-shorts.md); `films/home
 4. The plan: put people relative to their set's place (`CLASS`, `GYM`, `CITY`...); time everything from the voices (`line.word('x')`, `line.end`), never by hand.
 5. `npm run typecheck` and `npm test`.
 
-## 3. Voice, then look
+## 3. Tell it
+
+A short is a story told in shots, not a reading over pictures. What made the difference in past passes:
+
+- Open on the most striking picture the story has (the gold car, the boss, the whole class), then say where we are. The first two seconds decide whether anyone keeps watching.
+- A new place opens wide enough to see what it is, for a beat, before the close shots. Between worlds (a dream, another town, years later) a wipe: `d.wipe(at, 'swipe', 0.6, color)` or `d.wipe(at, 'iris')`; plain cuts within one place.
+- Talk is medium and close. `d.two(a, b, t)` frames two people face to face from the side and lifts or turns until nobody stands in the way; `d.ots(from, to, t)` looks over one's shoulder at the other. Listeners turn their heads to whoever is talking without being told.
+- Cut to the face that hears the news: a reaction after a line often does more than the line.
+- Give a payoff room: a pause before it (`gap` on the line before), a sound on it, a stamp on its word, then a hold.
+- Show what the line says. Someone who vanishes goes in a puff of smoke (`d.effect({ at, kind: 'poof', actor })`), not a caption over them standing there.
+- End on a button (a last look, a last word, a last joke), then the card.
+- Each place sounds like itself: the mix lays a bed of air under every set (a room's hum, a class's murmur, wind and birds outside, traffic in a town) and a swish where the place changes. A short's own sets name theirs in `air`, e.g. `air: { office: 'hum', town: 'city' }`.
+- Each place looks lived in: outdoor sets have drifting clouds and birds (`skyLife`), the school's rooms a view out of the windows (`windowRow`), the playground and park a town round them (`surroundings`). A short's own sets use the same helpers (`src/shorts/sets/`).
+
+## 4. Voice, then look
 
 1. `npm run short -- voice <id>`. Again after any change to a line.
 2. `npm run review -- shots <id>`: the cut list.
@@ -27,13 +41,13 @@ The format is [docs/story-shorts.md](../../../docs/story-shorts.md); `films/home
 4. Stills of the middle of every shot on one sheet: `npm run review -- stills <id> --at <mids> --cols 7` (the mids are each shot's start plus its end, halved). Read the image.
 5. Fix what the checklist below names, and take the stills again. Repeat until a pass finds nothing.
 
-## 4. Make it
+## 5. Make it
 
 1. `npm run short -- all <id>` in the background (a 20 s short's frames take about 30 s in software with 4 workers, less on a graphics card; then the mix). `--scale 1.5` renders 1080×1920.
 2. `npm run short -- sheet <id>`: read `out/shorts/<id>-sheet.jpg` frame by frame against the lines, and the loudness it prints: no silent second the short doesn't mean, nothing over -1 dB.
 3. Give the owner `out/shorts/<id>.mp4` and the sheet, and say what changed between passes.
 
-## 5. Checklist (faults past passes found)
+## 6. Checklist (faults past passes found)
 
 - A face behind a prop (a machine on the desk in front of them) or behind another person (the teacher standing where the camera is).
 - A camera inside a wall, a desk or a body: the frame is one flat color.
@@ -48,8 +62,10 @@ The format is [docs/story-shorts.md](../../../docs/story-shorts.md); `films/home
 - A line that likens a person to an animal, or laughs at their race, skin, hair, body or name. Out, whoever's story it is.
 - Flat grass to the horizon or a bare sky behind a shot: the outdoor sets have surroundings; aim at them.
 - A shot left on an empty spot after everyone in it has run off.
+- Two people talking and one of them only a back of a head: `d.two` or `d.ots`.
+- A short's own set with no `air`: the bed is guessed from its name, often wrongly.
 
-## 6. Rules
+## 7. Rules
 
 - Never edit `src/` or `films/` while a render, review or smoke run is going.
 - Nothing about a real person in `films/` or anywhere committed: `films/private/`.

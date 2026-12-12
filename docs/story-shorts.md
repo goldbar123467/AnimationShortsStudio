@@ -112,8 +112,11 @@ Time moves as you go: `d.t` is now, `say` moves it to the line's end, `at(t)` an
 | `on(id, t, { dist, side, h, fov, sy, ly, face, crop })` | A camera key framed on someone's eyes: `dist` m off, `side` radians round from their front, their eyes `sy` of the half-frame above the middle, `ly` lower to show more body. It keeps a hat in frame unless `crop`. |
 | `from(t, p, at, fov, sy)` | A camera key from a point, with `at` placed `sy` above the middle. |
 | `track(name, id, t0, t1, o)` | A shot that follows someone. |
+| `two(a, b, t, { fov, margin, h, ly, sy, turn })` | A camera key on two people talking: from the side both face, far enough to hold both, turned or lifted until nobody stands in the way. |
+| `ots(from, to, t, { fov, back, side, h, sy })` | A camera key over `from`'s shoulder onto `to`'s face. |
+| `wipe(at, kind, dur, color)` | A wipe over a cut to another place: `iris` (a closing circle) or `swipe` (a slanted panel across). |
 | `stamp(text, at, dur, { color, y, size })` | Big outlined words popping in over the picture. |
-| `sfx(name, at, vol)` | A sound: `rimshot`, `siren`, `cough`, `snore`, `scream`, `glitch`, `rumble`, `fire`, `zip`, `creak`, `choir`, `engine`, `magic`, `plane`, `rocket`, `skate`, `fwump`, `thunder`, `bell`, `typing`, `page`, `scribble`, `crickets`, `clack`, `gasp`, `heartbeat`, `roar`, `lightsOff`, `hit`, `victory`, `sting`, `dribble`, `buzzer`, `slam`, `cheer`, `boom`, `whoosh`, `boing`, `trombone`, `pop`, `step`, `stomp`, `thud`, `click`, `door`, `knock`, `slide`, `crash`, `bonk`, `chime`, `drumroll`, `scratch`. |
+| `sfx(name, at, vol)` | A sound: `rimshot`, `siren`, `cough`, `snore`, `scream`, `glitch`, `rumble`, `fire`, `zip`, `creak`, `choir`, `engine`, `magic`, `plane`, `rocket`, `skate`, `fwump`, `thunder`, `bell`, `typing`, `page`, `scribble`, `crickets`, `clack`, `gasp`, `heartbeat`, `roar`, `lightsOff`, `hit`, `victory`, `sting`, `dribble`, `buzzer`, `slam`, `cheer`, `boom`, `whoosh`, `boing`, `trombone`, `pop`, `step`, `stomp`, `thud`, `click`, `door`, `knock`, `slide`, `crash`, `bonk`, `chime`, `drumroll`, `scratch`, `swish`. |
 | `music(track, at, vol)` | Music from here until the next cue: `bouncy`, `hype`, `tense`, `suspense`, `sad`, `warm`, `march`, `epic`, `grind`, `boss`, `holy`, `oldtime`, or `none`. |
 | `title(text, at, dur)` | The opening title (lines split by `\n`). |
 | `card(at, title, sub, foot, { ladder })` | The closing card; `foot` is a button's words, `ladder` a pawn climbing eight ranks. |
@@ -122,7 +125,7 @@ Time moves as you go: `d.t` is now, `say` moves it to the line's end, `at(t)` an
 | `oldFilm(from, until)` | That stretch as an old black-and-white film (a flashback). |
 | `boss(name, from, until)` | A boss's health bar (its level the cue `bossHp`). |
 | `sing(ids, at, dur)` | Mouths moving with no voice (a choir over the music). |
-| `effect(fx)`, `fade(at, dur, to)` | The player's effects; fades to and from black. |
+| `effect(fx)`, `fade(at, dur, to)` | The player's effects (`poof` is a puff of smoke where someone vanishes or appears); fades to and from black. |
 | `plan(dur)` | Done: the plan, `dur` s long. |
 
 ### Acts
@@ -155,6 +158,14 @@ school: { name: 'MAPLE MIDDLE', club: 'MAPLE CHESS CLUB', team: 'OWLS' },
 ```
 
 `school` puts your names on the school's signs, banners and arena.
+
+Every set has a bed of air under it in the mix, and a swish plays where the place changes. The built-in sets know theirs; a short's own sets say theirs in `air`, one of `room`, `class`, `hall`, `outdoor`, `city`, `night`, `rain`, `storm`, `sea`, `crowd`, `hum`, `cave`, `none`:
+
+```ts
+air: { office: 'hum', town: 'city', backyard: 'outdoor' },
+```
+
+A set of your own can use the built-in sets' pieces (`src/shorts/sets/`): `surroundings` (a street, houses, trees and hills round an outdoor set), `skyLife` (drifting clouds and circling birds; call its update from the set's), `windowRow` (windows with a view out of them).
 
 ### Props
 
