@@ -108,7 +108,8 @@ Time moves as you go: `d.t` is now, `say` moves it to the line's end, `at(t)` an
 | `mood(id, face, at)` | Their face: `happy`, `sad`, `shock`, `smug`, `angry`, `determined`, `confused`, `laugh`, `deadpan`, `wow`, `worried`, `proud`, `sleepy`, `sweat`, `snore`, `stare`, `jaw`. |
 | `hat(id, hat, at)` | Change hats (one of their look's `spare`): a crown, a promotion. |
 | `useSet(name)` | The set the next shots are on. |
-| `shot(name, keys, shake)` | A shot from its first key's time. The name's first word is its id. |
+| `shot(name, keys, shake, { move })` | A shot from its first key's time. The name's first word is its id. A camera that stands still is given a move: a slow `push` in (the default), a `pull` out to the framing, a `drift` sideways, or `hold`; with a faint handheld sway. |
+| `camera({ push, max, sway })` | How still shots move: the share of the distance pushed a second, the most in all, the sway's size (0 for none). |
 | `on(id, t, { dist, side, h, fov, sy, ly, face, crop })` | A camera key framed on someone's eyes: `dist` m off, `side` radians round from their front, their eyes `sy` of the half-frame above the middle, `ly` lower to show more body. It keeps a hat in frame unless `crop`. |
 | `from(t, p, at, fov, sy)` | A camera key from a point, with `at` placed `sy` above the middle. |
 | `track(name, id, t0, t1, o)` | A shot that follows someone. |
@@ -116,9 +117,14 @@ Time moves as you go: `d.t` is now, `say` moves it to the line's end, `at(t)` an
 | `ots(from, to, t, { fov, back, side, h, sy })` | A camera key over `from`'s shoulder onto `to`'s face. |
 | `wipe(at, kind, dur, color)` | A wipe over a cut to another place: `iris` (a closing circle) or `swipe` (a slanted panel across). |
 | `stamp(text, at, dur, { color, y, size })` | Big outlined words popping in over the picture. |
+| `mark(id, kind, at, dur, { side, sound })` | A reaction mark by someone's head, with its sound: `exclaim` (!), `question` (?), `anger` (a vein), `sweat` (a drop), `sparkle`, `hearts`, `zzz`, `idea` (a bulb), `dizzy` (stars round the head), `gloom` (lines down the face), `notes`. It stays readable on someone far off. |
+| `impact(at, { dur, color, shake, sound })` | A hit: a white flash, focus lines in from the edges, the camera jolted, a smack. |
+| `speed(from, until, color)` | Speed lines streaming in from the edges: a rush, a chant, a big moment. |
+| `grade(kind, at, fade)` | The picture's color from `at`, crossfading: `warm`, `cool`, `night`, `dream`, `gloom` (grey and low), `hot`, `gold`, or `none`. |
+| `vignette(v)` | How dark the corners are (0.3 unless set; 0 for none). |
 | `sfx(name, at, vol)` | A sound: `rimshot`, `siren`, `cough`, `snore`, `scream`, `glitch`, `rumble`, `fire`, `zip`, `creak`, `choir`, `engine`, `magic`, `plane`, `rocket`, `skate`, `fwump`, `thunder`, `bell`, `typing`, `page`, `scribble`, `crickets`, `clack`, `gasp`, `heartbeat`, `roar`, `lightsOff`, `hit`, `victory`, `sting`, `dribble`, `buzzer`, `slam`, `cheer`, `boom`, `whoosh`, `boing`, `trombone`, `pop`, `step`, `stomp`, `thud`, `click`, `door`, `knock`, `slide`, `crash`, `bonk`, `chime`, `drumroll`, `scratch`, `swish`. |
 | `music(track, at, vol)` | Music from here until the next cue: `bouncy`, `hype`, `tense`, `suspense`, `sad`, `warm`, `march`, `epic`, `grind`, `boss`, `holy`, `oldtime`, or `none`. |
-| `title(text, at, dur)` | The opening title (lines split by `\n`). |
+| `title(text, at, dur)` | The opening title (lines split by `\n`): its letters slam in one by one with a rush and a hit. |
 | `card(at, title, sub, foot, { ladder })` | The closing card; `foot` is a button's words, `ladder` a pawn climbing eight ranks. |
 | `tag(text)` | A small tag over the top all through (a channel's name). |
 | `cue(name, v, at)` | A level for a set's or the short's own timed pieces (`levelAt(plan.cues.name, t)`). |
@@ -159,7 +165,7 @@ school: { name: 'MAPLE MIDDLE', club: 'MAPLE CHESS CLUB', team: 'OWLS' },
 
 `school` puts your names on the school's signs, banners and arena.
 
-Every set has a bed of air under it in the mix, and a swish plays where the place changes. The built-in sets know theirs; a short's own sets say theirs in `air`, one of `room`, `class`, `hall`, `outdoor`, `city`, `night`, `rain`, `storm`, `sea`, `crowd`, `hum`, `cave`, `none`:
+Every set has a bed of air under it in the mix, and a swish plays where the place changes. People walking near the camera get footsteps (a step as each foot comes down), someone rushing past a whoosh, and a hop lands with a puff of dust and a thud; none of these need writing. The built-in sets know theirs; a short's own sets say theirs in `air`, one of `room`, `class`, `hall`, `outdoor`, `city`, `night`, `rain`, `storm`, `sea`, `crowd`, `hum`, `cave`, `none`:
 
 ```ts
 air: { office: 'hum', town: 'city', backyard: 'outdoor' },

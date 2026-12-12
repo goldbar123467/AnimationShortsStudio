@@ -26,7 +26,10 @@ A short is a story told in shots, not a reading over pictures. What made the dif
 - Open on the most striking picture the story has (the gold car, the boss, the whole class), then say where we are. The first two seconds decide whether anyone keeps watching.
 - A new place opens wide enough to see what it is, for a beat, before the close shots. Between worlds (a dream, another town, years later) a wipe: `d.wipe(at, 'swipe', 0.6, color)` or `d.wipe(at, 'iris')`; plain cuts within one place.
 - Talk is medium and close. `d.two(a, b, t)` frames two people face to face from the side and lifts or turns until nobody stands in the way; `d.ots(from, to, t)` looks over one's shoulder at the other. Listeners turn their heads to whoever is talking without being told.
-- Cut to the face that hears the news: a reaction after a line often does more than the line.
+- Cut to the face that hears the news: a reaction after a line often does more than the line. Give it a mark (`d.mark(id, 'exclaim' | 'question' | 'sweat' | 'anger' | 'gloom' | 'hearts' | 'dizzy' ...)`): a cartoon reads a feeling off the head before the face. Only on someone in the shot: a mark you can't see still makes its sound.
+- Every still shot already pushes in slowly with a handheld sway; `{ move: 'pull' }` reveals, `'drift'` slides past, `'hold'` is for a held beat (a joke's deadpan).
+- Hits hit: `d.impact(at)` on the big beat (a slam, a jam, a teleport), `d.speed(from, until)` under a chant or a rush. One or two a scene; every line an impact is no impact.
+- Color says the mood: `d.grade('night' | 'cool' | 'gloom' | 'warm' | 'dream', at)` where the story turns, `'none'` to come back.
 - Give a payoff room: a pause before it (`gap` on the line before), a sound on it, a stamp on its word, then a hold.
 - Show what the line says. Someone who vanishes goes in a puff of smoke (`d.effect({ at, kind: 'poof', actor })`), not a caption over them standing there.
 - End on a button (a last look, a last word, a last joke), then the card.
@@ -63,6 +66,8 @@ A short is a story told in shots, not a reading over pictures. What made the dif
 - Flat grass to the horizon or a bare sky behind a shot: the outdoor sets have surroundings; aim at them.
 - A shot left on an empty spot after everyone in it has run off.
 - Two people talking and one of them only a back of a head: `d.two` or `d.ots`.
+- A two-shot in a room with its camera outside the wall (the frame one flat color): give `d.two` its `far` (the distance to the wall) and stand them closer.
+- A mark on someone outside the frame, or a stamp sitting on a face in a close-up: move it to the shot that shows them, or end it at the cut.
 - A short's own set with no `air`: the bed is guessed from its name, often wrongly.
 
 ## 7. Rules
