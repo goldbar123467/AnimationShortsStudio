@@ -117,7 +117,7 @@ Time moves as you go: `d.t` is now, `say` moves it to the line's end, `at(t)` an
 | `ots(from, to, t, { fov, back, side, h, sy })` | A camera key over `from`'s shoulder onto `to`'s face. |
 | `wipe(at, kind, dur, color)` | A wipe over a cut to another place: `iris` (a closing circle) or `swipe` (a slanted panel across). |
 | `stamp(text, at, dur, { color, y, size })` | Big outlined words popping in over the picture. |
-| `mark(id, kind, at, dur, { side, sound })` | A reaction mark by someone's head, with its sound: `exclaim` (!), `question` (?), `anger` (a vein), `sweat` (a drop), `sparkle`, `hearts`, `zzz`, `idea` (a bulb), `dizzy` (stars round the head), `gloom` (lines down the face), `notes`. It stays readable on someone far off. `sigil` is a symbol of the short's own (`draw` paints it on a square canvas), glowing past a hand (`on: 'handR'`) or over the head: a side's mark, a spell's rune. |
+| `mark(id, kind, at, dur, { side, sound })` | A reaction mark by someone's head, with its sound: `exclaim` (!), `question` (?), `anger` (a vein), `sweat` (a drop), `sparkle`, `hearts`, `zzz`, `idea` (a bulb), `dizzy` (stars round the head), `gloom` (lines down the face), `notes`. It stays readable on someone far off. `sigil` is a symbol of the short's own (`draw` paints it on a square canvas), glowing past a hand (`on: 'handR'`) or over the head: a side's mark, a spell's rune, or a name (`nameTag('Mayor')` from `marks.ts`). |
 | `hold(id, prop, from, until, { hand, at, rot, scale })` | A prop in someone's hand (a staff, a phone, a trophy), placed from the hand's middle in the arm's own space. |
 | `chapter(at, dur, num, name, color)` | A chapter's card: a small spaced line over the chapter's name, the picture dimmed behind. For a short long enough to have acts. |
 | `impact(at, { dur, color, shake, sound })` | A hit: a white flash, focus lines in from the edges, the camera jolted, a smack. |
@@ -125,7 +125,7 @@ Time moves as you go: `d.t` is now, `say` moves it to the line's end, `at(t)` an
 | `grade(kind, at, fade)` | The picture's color from `at`, crossfading: `warm`, `cool`, `night`, `dream`, `gloom` (grey and low), `hot`, `gold`, or `none`. |
 | `vignette(v)` | How dark the corners are (0.3 unless set; 0 for none). |
 | `sfx(name, at, vol)` | A sound: `rimshot`, `siren`, `cough`, `snore`, `scream`, `glitch`, `rumble`, `fire`, `zip`, `creak`, `choir`, `engine`, `magic`, `plane`, `rocket`, `skate`, `fwump`, `thunder`, `bell`, `typing`, `page`, `scribble`, `crickets`, `clack`, `gasp`, `heartbeat`, `roar`, `lightsOff`, `hit`, `victory`, `sting`, `dribble`, `buzzer`, `slam`, `cheer`, `boom`, `whoosh`, `boing`, `trombone`, `pop`, `step`, `stomp`, `thud`, `click`, `door`, `knock`, `slide`, `crash`, `bonk`, `chime`, `drumroll`, `scratch`, `swish`, `smack`, `toll` (a tower bell), `fizzle` (a spell that fizzles), and the marks' own (`ding`, `huh`, `vein`, `drip`, `twinkle`, `aww`, `bulb`, `tweet`, `gloom`). |
-| `music(track, at, vol)` | Music from here until the next cue: `quirky` (a deadpan storyteller's lo-fi loop), `bouncy`, `hype`, `tense`, `suspense`, `sad`, `warm`, `march`, `epic`, `grind`, `boss`, `holy`, `oldtime`, or `none`. |
+| `music(track, at, vol)` | Music from here until the next cue: `quirky` (a deadpan storyteller's lo-fi loop), `bouncy`, `hype`, `tense`, `suspense`, `sad`, `warm`, `march`, `epic`, `grind`, `boss`, `holy`, `oldtime`, or `none`; or a music file of your own, by its path from the repository's root (`'films/private/music/song.mp3'`), brought to the same loudness. |
 | `title(text, at, dur)` | The opening title (lines split by `\n`): its letters slam in one by one with a rush and a hit. |
 | `card(at, title, sub, foot, { ladder })` | The closing card; `foot` is a button's words, `ladder` a pawn climbing eight ranks. |
 | `tag(text)` | A small tag over the top all through (a channel's name). |
@@ -144,7 +144,7 @@ Time moves as you go: `d.t` is now, `say` moves it to the line's end, `at(t)` an
 
 ### Looks
 
-By name: `pawn`, `pawnMom`, `queen`, `rook`, `knight`, `bishop`, `king`, `pawnW`, `pawnB`, `pawnB2`, `kid1` to `kid8`, `kidGlasses`, `kidBand`, `partyKid`, `foodKid`, `orangeKid`, `friend1` to `friend3`, `uni1` to `uni5` (uniform polos), `sweater1` to `sweater3`, `teacher`, `teacherGlasses`, `teacherLongHair`, `teacherBun`, `teacherBun2`, `mathTeacher`, `principal`, `lunchLady`, `mom`, `dad`, `bigBro`, `neighborDad`, `neighborMom`, `neighborKid`, `partyKing`, `baller`, `ballerHurt`, `hooper`, `hooper2`, `hooper3`, `jersey6`, `jersey7`, `skater`, `parachuter`, `rocketKid`, `fireKid`, `mopper`, `agent`, `tiger`, `alien`, `alien2`, `alien3`, `choirA` to `choirC`, `angel`, `ogSkin`, `bot`, `rival`, `noob`, `townA` to `townD`.
+By name: `claude`, `sidekick`, `sidekickHero` (the series' heroes), `pawn`, `pawnMom`, `queen`, `rook`, `knight`, `bishop`, `king`, `pawnW`, `pawnB`, `pawnB2`, `kid1` to `kid8`, `kidGlasses`, `kidBand`, `partyKid`, `foodKid`, `orangeKid`, `friend1` to `friend3`, `uni1` to `uni5` (uniform polos), `sweater1` to `sweater3`, `teacher`, `teacherGlasses`, `teacherLongHair`, `teacherBun`, `teacherBun2`, `mathTeacher`, `principal`, `lunchLady`, `mom`, `dad`, `bigBro`, `neighborDad`, `neighborMom`, `neighborKid`, `partyKing`, `baller`, `ballerHurt`, `hooper`, `hooper2`, `hooper3`, `jersey6`, `jersey7`, `skater`, `parachuter`, `rocketKid`, `fireKid`, `mopper`, `agent`, `tiger`, `alien`, `alien2`, `alien3`, `choirA` to `choirC`, `angel`, `ogSkin`, `bot`, `rival`, `noob`, `townA` to `townD`.
 
 Or your own:
 
@@ -152,7 +152,7 @@ Or your own:
 const JAMIE: Look = { skin: '#c88f68', torso: '#3a9d6a', trim: '#ffffff', legs: '#2c3040', shoes: '#f6f6f6', hat: 'hair', hatColor: '#2a1a12', hatTrim: '#2a1a12', glasses: '#111111', spare: ['king'] };
 ```
 
-`hat` is `hair`, `puffs`, `long`, `bun`, `band`, `party`, `antenna`, `tiger`, `hood`, `chef`, `cap`, `none`, or a chess piece's (`pawn`, `king`, `queen`, `rook`, `bishop`, `knight`). Also `skirt`, `cape`, `beard`, `glasses`, `jersey`, `ball`, `cast`, `stripes`, `gear` (`board`, `chute`, `rocket`, `fire`, `mop`, each shown in its act).
+`hat` is `hair`, `puffs`, `long`, `bun`, `band`, `party`, `antenna`, `tiger`, `hood`, `chef`, `cap`, `none`, or a chess piece's (`pawn`, `king`, `queen`, `rook`, `bishop`, `knight`). Also `skirt`, `cape`, `beard`, `glasses`, `jersey`, `emblem` (a painter for the chest: `burst` is Claude's mark), `ball`, `cast`, `stripes`, `gear` (`board`, `chute`, `rocket`, `fire`, `mop`, each shown in its act).
 
 ### Sets
 
@@ -179,7 +179,7 @@ A set of your own can use the built-in sets' pieces (`src/shorts/sets/`): `surro
 
 `'prop:<name>'`: `hoop`, `table`, `ball`, `desk`, `deskBook`, `deskLaptop`, `deskLab`, `deskIxl`, `plane`, `cannon`, `volcano`, `zipline`, `trampoline`, `podium`, `bigKey`, `bigCheck`, `fish`, `trashCan`, `hamster`, `beam`, `snackTable`, `roofFire`, `newsBoard`, `saucer`, `mailbox`, `mailboxEyes`, `lava`, `carRed`, `carBlue`, `carGreen`, `saladTable`, `scoreboard`, `rainbowBar`, `closetDoor`, `car`, `chair`, `coasterCar`, `gameTv`, `paper`, `tigerHead`.
 
-Props with words are makers you call in `props` with your own words: `easel(bg, lines)` (a sign), `newsBoard(lines, header)`, `bigCheck(to, from, amount, header)`, `scoreboard(home, away)`, `podium([line1, line2])`, `paper(name)`. Any function that returns a `THREE.Object3D` is a prop; `animate` moves it:
+Props with words are makers you call in `props` with your own words: `bigScreen(pages)` (a lit screen for a building's front; `userData.show(n)` turns its page), `easel(bg, lines)` (a sign), `newsBoard(lines, header)`, `bigCheck(to, from, amount, header)`, `scoreboard(home, away)`, `podium([line1, line2])`, `paper(name)`. Any function that returns a `THREE.Object3D` is a prop; `animate` moves it:
 
 ```ts
 props: { rules: () => easel('#ffffff', [['THE RULES', 0.2, 0.15, '#1b2a5e'], ['NO RUNNING', 0.5, 0.24, '#d8342a']]), machine },

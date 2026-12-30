@@ -12,6 +12,7 @@ the music cues (track, start). Each music cue starts its track from its first be
 
 import json
 import os
+import subprocess
 import sys
 
 import numpy as np
@@ -1229,6 +1230,13 @@ def reverb(x, wet=0.16, length=1.1):
     return x + fftconvolve(x, ir)[: len(x)] * wet
 
 
+def song(path):
+    """A music file of the owner's own, as loud as the tracks made here."""
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], check=True, capture_output=True).stdout
+    x = np.frombuffer(raw, dtype=np.float32).astype(np.float64)
+    return x * 0.37 / max(1e-6, np.sqrt(np.mean(x**2)))
+
+
 def main():
     if len(sys.argv) != 4:
         sys.exit(__doc__)
@@ -1253,12 +1261,15 @@ def main():
     cues = tl["music"]
     for i, c in enumerate(cues):
         end = cues[i + 1]["at"] if i + 1 < len(cues) else tl["dur"] + 0.5
-        if c["track"] == "none" or c["track"] not in TRACKS:
+        if c["track"] == "none":
             continue
-        fn, g = TRACKS[c["track"]]
         if c["track"] not in loops:
-            loops[c["track"]] = fn()
-        loop = loops[c["track"]] * g * (c.get("vol") or 1.0)
+            if c["track"] in TRACKS:
+                fn, g = TRACKS[c["track"]]
+                loops[c["track"]] = fn() * g
+            else:
+                loops[c["track"]] = song(c["track"])
+        loop = loops[c["track"]] * (c.get("vol") or 1.0)
         span = int((end - c["at"]) * SR) + int(0.3 * SR)
         x = np.tile(loop, span // len(loop) + 1)[:span]
         # in quickly, out over the next cue's first moment
@@ -1279,7 +1290,7 @@ def main():
     a, r = np.exp(-1 / (0.02 * SR)), np.exp(-1 / (0.3 * SR))
     follow = lfilter([1 - r], [1, -r], level)
     follow = np.maximum(follow, lfilter([1 - a], [1, -a], level))
-    duck = 1 - 0.6 * np.clip(follow / 0.12, 0, 1)
+    duck = 1 - 0.45 * np.clip(follow / 0.12, 0, 1)
     # the place's sound dips a little under the voices, less than the music does
     mix = voice * 1.0 + music * 0.22 * duck + fx * 0.55 + air * (1 - 0.35 * np.clip(follow / 0.12, 0, 1))
     mix = np.tanh(mix * 1.1) / 1.1

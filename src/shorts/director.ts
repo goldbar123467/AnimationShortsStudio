@@ -81,7 +81,7 @@ export interface SoundCue {
 
 export interface MusicCue {
   at: number;
-  /** A track of scripts/shorts/mix.py, or 'none'. */
+  /** A track of scripts/shorts/mix.py, a music file's path from the repository's root, or 'none'. */
   track: string;
   vol?: number;
 }

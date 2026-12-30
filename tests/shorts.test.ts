@@ -55,7 +55,7 @@ describe('story shorts', () => {
     expect(tracks.size).toBeGreaterThan(10);
     for (const s of shorts) {
       for (const c of s.short.planned.sounds) expect(sfxNames.has(c.name), `${s.id}: sound ${c.name}`).toBe(true);
-      for (const c of s.short.planned.music) expect(c.track === 'none' || tracks.has(c.track), `${s.id}: music ${c.track}`).toBe(true);
+      for (const c of s.short.planned.music) expect(c.track === 'none' || tracks.has(c.track) || /\.(mp3|m4a|wav|ogg)$/.test(c.track), `${s.id}: music ${c.track}`).toBe(true);
     }
   });
 

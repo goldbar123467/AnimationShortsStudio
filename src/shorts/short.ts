@@ -263,17 +263,19 @@ function listenYaw(id: string, x: number, z: number, facing: number, talkers: { 
 /** What each person holds (`Director.hold`), put in the hand the first time it is needed, shown while it is held. */
 function animateHolds(plan: ShortPlan, t: number, prop: (id: string) => THREE.Object3D | null, made: Map<Hold, THREE.Object3D>, make: (name: string) => THREE.Object3D): void {
   for (const h of plan.holds ?? []) {
+    const rig = prop(h.id)?.userData.rig as Rig | undefined;
+    if (!rig) continue;
     let o = made.get(h);
     if (!o) {
-      const rig = prop(h.id)?.userData.rig as Rig | undefined;
-      if (!rig) continue;
       o = make(h.prop);
       o.position.set(h.at[0], HAND_Y + h.at[1], h.at[2]);
       o.rotation.set(h.rot[0], h.rot[1], h.rot[2]);
       o.scale.setScalar(h.scale);
-      (h.hand === 'L' ? rig.armL : rig.armR).add(o);
       made.set(h, o);
     }
+    // a seek back builds the people again: what they hold goes over to the new ones
+    const arm = h.hand === 'L' ? rig.armL : rig.armR;
+    if (o.parent !== arm) arm.add(o);
     o.visible = t >= h.from && t < h.until;
   }
 }
@@ -281,14 +283,15 @@ function animateHolds(plan: ShortPlan, t: number, prop: (id: string) => THREE.Ob
 /** Each mark's sprites, hung from its person's neck the first time they are seen. */
 function animateMarks(plan: ShortPlan, t: number, prop: (id: string) => THREE.Object3D | null, made: Map<Mark, THREE.Group>): void {
   for (const m of plan.marks ?? []) {
+    const rig = prop(m.id)?.userData.rig as Rig | undefined;
+    if (!rig) continue;
     let g = made.get(m);
     if (!g) {
-      const rig = prop(m.id)?.userData.rig as Rig | undefined;
-      if (!rig) continue;
       g = makeMark(m);
-      (m.on === 'handR' ? rig.armR : m.on === 'handL' ? rig.armL : rig.neck).add(g);
       made.set(m, g);
     }
+    const on = m.on === 'handR' ? rig.armR : m.on === 'handL' ? rig.armL : rig.neck;
+    if (g.parent !== on) on.add(g);
     poseMark(g, m, t);
   }
 }

@@ -157,7 +157,7 @@ npm run short -- all my-short
 
 ![A finished short at a frame a second](docs/img/story-sheet.jpg)
 
-People come from 78 ready looks or your own (skin, clothes, hair or a hat, glasses, a jersey, a crown to change into), with 107 acts and 17 faces; their mouths move through their words. There are 38 sets (classrooms with whiteboards that say what you write, a gym, a cafeteria, a city street, a beach, a basement, a UFO and more) and 40 props, with signs, news boards and scoreboards that carry your own words. The whole format: [docs/story-shorts.md](docs/story-shorts.md).
+People come from 81 ready looks or your own (skin, clothes, hair or a hat, glasses, a jersey, a crown to change into), with 107 acts and 17 faces; their mouths move through their words. There are 38 sets (classrooms with whiteboards that say what you write, a gym, a cafeteria, a city street, a beach, a basement, a UFO and more) and 40 props, with signs, news boards and scoreboards that carry your own words. The whole format: [docs/story-shorts.md](docs/story-shorts.md).
 
 Keep shorts about real people in `films/private/`. Git ignores it and the Studio still lists it.
 
@@ -222,7 +222,7 @@ npm run review -- cuts the-glade
 - 11 sets and a set builder for 7 biomes on a ground you lay out. 40 props, from lanterns to a mothership.
 - 54 synthesized sounds, 7 ambience beds, generated music with stingers and motifs, steps on four grounds.
 - Effects: slashes, shockwaves, frost, sparks, bursts, afterimages. A color grade, grain and filters.
-- Story shorts: 78 looks, 107 acts, 17 faces, 38 sets, 40 props, 28 voices, 52 effects, 13 music tracks, word-timed captions, stamps, title and closing cards, an old-film flashback, a boss health bar.
+- Story shorts: 81 looks, 107 acts, 17 faces, 38 sets, 40 props, 28 voices, 52 effects, 13 music tracks, word-timed captions, stamps, title and closing cards, an old-film flashback, a boss health bar.
 
 ## Layout
 

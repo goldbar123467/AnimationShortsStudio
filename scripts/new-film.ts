@@ -101,7 +101,7 @@ export default defineFilm({
 `;
 const storySrc = `/**
  * ${title}: an "In this town" short. The skill (.claude/skills/in-this-town) has the format and the steps; every call
- * is in docs/story-shorts.md. The lines below are placeholders for the seven beats: write your own over them.
+ * is in docs/story-shorts.md. The lines below are placeholders for the beats: write your own over them.
  */
 import type { V3 } from '../../src/engine/script';
 import { Director, type ShortLine, type Speaker, type Voiced } from '../../src/shorts/director';
@@ -111,20 +111,20 @@ import voiced from './voiced/${id}.json';
 
 const NARR = { name: '', voice: 'am_adam', lang: 'en-us', pitch: 5, color: '#ffffff' } as const;
 const SPEAKERS: Record<string, Speaker> = {
-  narr: { ...NARR, speed: 1.28 },
-  slow: { ...NARR, speed: 1.08 },
-  hush: { ...NARR, speed: 1.12, whisper: true },
+  narr: { ...NARR, speed: 1.14 },
+  slow: { ...NARR, speed: 1.0 },
+  hush: { ...NARR, speed: 1.02, whisper: true },
 };
 
 const LINES: ShortLine[] = [
-  // 1. the hook, 2. the curse, and the hint
+  // 1. the hook, 2. the narrator's problem, and the hint
   { id: 'N01', who: 'narr', text: 'In this town, everyone waves at midnight.', big: ['waves'] },
   { id: 'N02', who: 'hush', text: 'Except me.', big: ['me'] },
   // 3. three examples: funny, embarrassing, scary
   // 4. the turn
   { id: 'N10', who: 'narr', text: 'Then one night, something waved back.', big: ['back'] },
-  // 5. the stakes, 6. the twist
-  // 7. the last line, running into the first
+  // 5. the stakes, 6. the twist, 7. the resolution
+  // 8. the last line, running into the first
   { id: 'N20', who: 'slow', text: 'Everyone waved. Except me.', big: ['me'] },
 ];
 
@@ -143,7 +143,7 @@ function plan(v: Voiced) {
   const others = ['mom', 'neighbor'];
   const wide = (t: number) => ({ t, p: P(2, 2.2, 11), l: P(2, 1.1, 0), fov: 50 });
 
-  d.music('quirky', 0);
+  d.music('quirky', 0, 1.5);
   const rule = d.say('N01', { at: 0.05 });
   d.mood('me', 'deadpan', 0);
   for (const id of others) d.act(id, 'wave', rule.word('waves')).mood(id, 'happy', 0);
@@ -154,7 +154,7 @@ function plan(v: Voiced) {
   d.shot('A2 except me', [d.on('me', curse.at, { dist: 2, sy: 0.28, fov: 44, crop: true })]);
 
   const night = d.say('N10', { gap: 0.5 });
-  d.music('suspense', night.at);
+  d.music('suspense', night.at, 2.2);
   d.sfx('heartbeat', night.at, 0.8);
   for (const id of others) d.act(id, 'freeze', night.at).mood(id, 'shock', night.word('back'));
   d.shot('B1 one night', [d.on('mom', night.at, { dist: 2.1, side: 0.15, sy: 0.24, fov: 46, crop: true })]);
