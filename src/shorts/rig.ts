@@ -29,6 +29,8 @@ export interface Look {
   spare?: HatKind[];
   /** A number on the chest (a jersey) in place of the trim's stripe. */
   jersey?: string;
+  /** A hero's emblem, painted on the chest (and the back of a cape) on a square canvas `size` across. */
+  emblem?: (g: CanvasRenderingContext2D, size: number) => void;
   /** A basketball it dribbles, crosses over, holds and spins (`ballAt`), shown only in those acts. */
   ball?: boolean;
   /** A cast on the right leg, and crutches under both arms. */
@@ -39,6 +41,25 @@ export interface Look {
   stripes?: boolean;
   /** Gear it can ride or fly with, built hidden. */
   gear?: GearKind[];
+}
+
+/** Claude's mark: a burst of twelve uneven rays. */
+export function burst(g: CanvasRenderingContext2D, size: number, color = '#d97757'): void {
+  g.save();
+  g.translate(size / 2, size / 2);
+  g.strokeStyle = color;
+  g.lineCap = 'round';
+  // each ray's own length and lean: drawn by hand, not by compass
+  const rays = [1, 0.86, 0.97, 0.9, 1, 0.84, 0.95, 0.92, 0.99, 0.85, 0.96, 0.9];
+  rays.forEach((r, i) => {
+    const a = (i / rays.length) * Math.PI * 2 - Math.PI / 2 + (i % 2 ? 0.07 : -0.04);
+    g.lineWidth = size * (i % 2 ? 0.08 : 0.095);
+    g.beginPath();
+    g.moveTo(Math.cos(a) * size * 0.05, Math.sin(a) * size * 0.05);
+    g.lineTo(Math.cos(a) * size * 0.42 * r, Math.sin(a) * size * 0.42 * r);
+    g.stroke();
+  });
+  g.restore();
 }
 
 const WHITE = '#f3efe4';
@@ -54,6 +75,10 @@ const GOLD = '#f0c23c';
  * characters can be anyone: skin, clothes, hair or a hat, glasses, a jersey, a crown to change into.
  */
 export const LOOKS: Record<string, Look> = {
+  // the series' two heroes: Claude, and the sixth grader who works with him (before and after his cape)
+  claude: { skin: '#e08a68', torso: '#fbf1e4', trim: '#c9673f', legs: '#c9673f', shoes: '#7a3a22', hat: 'none', hatColor: '#e08a68', hatTrim: '#e08a68', cape: '#b8502e', emblem: burst },
+  sidekick: { skin: '#f0c9a8', torso: '#2a6fe0', trim: '#ffd24a', legs: '#2c3040', shoes: '#f6f6f6', hat: 'hair', hatColor: '#5a3a22', hatTrim: '#5a3a22', glasses: '#111111', jersey: '6' },
+  sidekickHero: { skin: '#f0c9a8', torso: '#2a6fe0', trim: '#ffd24a', legs: '#2c3040', shoes: '#f6f6f6', hat: 'hair', hatColor: '#5a3a22', hatTrim: '#5a3a22', glasses: '#111111', jersey: '6', cape: '#d8342a' },
   // chess pieces: a pawn that can be promoted (its spare hats), the white and black pieces
   pawn: { skin: '#f1c7a1', torso: WHITE, trim: ORANGE, legs: BLUE, shoes: '#1b2a5e', hat: 'pawn', hatColor: IVORY, hatTrim: ORANGE, spare: ['queen', 'rook', 'bishop', 'knight'] },
   pawnMom: { skin: '#e2ad84', torso: '#f6e9ef', trim: '#e0569a', legs: BLUE, shoes: '#1b2a5e', hat: 'pawn', hatColor: IVORY, hatTrim: '#e0569a' },
@@ -940,6 +965,7 @@ export class Rig {
   ball: THREE.Mesh | null = null;
   private readonly gear = new Map<GearKind, THREE.Group>();
   private flame: THREE.Object3D | null = null;
+  private cape: THREE.Group | null = null;
 
   constructor(readonly look: Look) {
     const mats = new Map<string, THREE.Material>();
@@ -975,6 +1001,10 @@ export class Rig {
       back.position.set(0, HIP_Y + TORSO.h / 2 + 0.06, -TORSO.d / 2 - 0.006);
       back.rotation.y = Math.PI;
       this.body.add(num, back);
+    } else if (look.emblem) {
+      const front = paintedPlane(look.emblem, 0.46);
+      front.position.set(0, HIP_Y + TORSO.h / 2 + 0.05, TORSO.d / 2 + 0.006);
+      this.body.add(front);
     } else {
       const stripe = box(0.1, TORSO.h - 0.1, 0.02, look.trim, mats);
       stripe.position.set(0, HIP_Y + TORSO.h / 2 + 0.04, TORSO.d / 2 + 0.005);
@@ -1006,10 +1036,20 @@ export class Rig {
       this.body.add(skirt, hem);
     }
     if (look.cape) {
-      const cape = box(TORSO.w + 0.08, TORSO.h + 0.55, 0.05, look.cape, mats);
-      cape.position.set(0, HIP_Y + TORSO.h / 2 - 0.25, -TORSO.d / 2 - 0.03);
-      cape.rotation.x = 0.06;
-      this.body.add(cape);
+      // hung from the shoulders and flaring past the arms, so it shows from the front, with its collar over them
+      const h = TORSO.h + 0.5;
+      const cape = box(TORSO.w + 0.1, h, 0.05, look.cape, mats);
+      const p = cape.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) if (p.getY(i) < 0) p.setX(i, p.getX(i) * 1.95);
+      cape.geometry.computeVertexNormals();
+      cape.position.y = -h / 2;
+      this.cape = new THREE.Group();
+      this.cape.position.set(0, SHOULDER_Y + 0.05, -TORSO.d / 2 - 0.04);
+      this.cape.rotation.x = 0.16;
+      this.cape.add(cape);
+      const collar = box(TORSO.w + 0.06, 0.1, TORSO.d + 0.1, look.cape, mats);
+      collar.position.set(0, SHOULDER_Y + 0.03, 0);
+      this.body.add(this.cape, collar);
     }
     // arms, hanging from the shoulders
     for (const [arm, x] of [
@@ -1098,6 +1138,8 @@ export class Rig {
 
   /** The gear of the act in play shown, the rest hidden; a rocket's flame flickering. */
   setGear(act: string, t: number): void {
+    // a cape is never quite still
+    if (this.cape) this.cape.rotation.set(0.2 + 0.07 * s(t * 3.1), 0, 0.04 * s(t * 2.3));
     if (!this.gear.size) return;
     const on = GEAR_ACT[act];
     for (const [k, g] of this.gear) g.visible = k === on;
@@ -1354,18 +1396,24 @@ export function tigerHead(mats = new Map<string, THREE.Material>()): THREE.Group
 
 /** A jersey's number, painted. */
 function numberPlane(text: string, color: string): THREE.Mesh {
+  return paintedPlane((g, s) => {
+    g.font = `900 ${s * 0.75}px Inter, "DejaVu Sans", sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = color;
+    g.fillText(text, s / 2, s * 0.55);
+  }, 0.34);
+}
+
+/** A see-through square `w` m across with something painted on it: a number, an emblem. */
+function paintedPlane(draw: (g: CanvasRenderingContext2D, size: number) => void, w: number): THREE.Mesh {
   const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 128;
-  const g = c.getContext('2d')!;
-  g.font = '900 96px Inter, "DejaVu Sans", sans-serif';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillStyle = color;
-  g.fillText(text, 64, 70);
+  c.width = 256;
+  c.height = 256;
+  draw(c.getContext('2d')!, 256);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), new THREE.MeshLambertMaterial({ map: tex, transparent: true, depthWrite: false }));
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, w), new THREE.MeshLambertMaterial({ map: tex, transparent: true, depthWrite: false }));
 }
 
 let ballTex: THREE.Texture | null = null;

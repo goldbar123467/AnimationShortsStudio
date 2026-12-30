@@ -2,14 +2,16 @@ import { TITLE_LETTER, TITLE_LINE, levelAt, type Caption, type Chapter, type Gra
 
 /**
  * A story short's screen over the picture, drawn into each frame (the player's `FilmParts.overlay`): its tag at the
- * top (a channel's name, if it has one), the opening title, stamps (big words popping in), the captions (a few words at a time
- * in heavy outlined type, the word being said lit, a speaker's name tag over theirs) and the closing card.
+ * top (a channel's name, if it has one), the opening title, stamps (big words popping in), the captions (one word at a
+ * time in heavy outlined type, the key words bigger, a speaker's name tag over theirs) and the closing card.
  */
 
 const FONT = 'Inter, "DejaVu Sans", sans-serif';
 const LIT = '#ffe14a';
 const NAVY = '#0b1430';
 const ORANGE = '#ff6c0e';
+/** The captions' baseline, a share of the frame's height: under a face, over the apps' own buttons. */
+const CAPTION_Y = 0.72;
 
 const clamp = (k: number) => Math.max(0, Math.min(1, k));
 /** A pop: overshoots a little and settles, over `d` s. */
@@ -68,48 +70,22 @@ function captionAt(caps: Caption[], t: number): Caption | null {
   return t < until ? cur : null;
 }
 
+/** One word in the middle of the frame, popping in as it is said; a key word half as big again, and lit. */
 function drawCaption(g: CanvasRenderingContext2D, c: Caption, w: number, h: number, t: number) {
-  const size = Math.round(w * 0.088);
-  g.font = `900 ${size}px ${FONT}`;
-  g.textBaseline = 'alphabetic';
-  g.textAlign = 'left';
-  const words = c.words.map((x) => ({ ...x, text: x.w.toUpperCase() }));
-  const space = size * 0.28;
-  const max = w * 0.88;
-  // wrap into rows
-  const rows: (typeof words)[] = [[]];
-  let rw = 0;
-  for (const x of words) {
-    const ww = g.measureText(x.text).width;
-    if (rows[rows.length - 1].length && rw + space + ww > max) {
-      rows.push([]);
-      rw = 0;
-    }
-    rows[rows.length - 1].push(x);
-    rw += (rw ? space : 0) + ww;
-  }
-  const lineH = size * 1.08;
-  const baseY = h * 0.69 - ((rows.length - 1) * lineH) / 2;
+  const text = c.word.toUpperCase();
+  const want = Math.round(w * (c.big ? 0.175 : 0.115));
+  g.font = `900 ${want}px ${FONT}`;
+  // a long word shrinks to fit 88% of the frame's width
+  const size = Math.min(want, Math.floor((want * w * 0.88) / g.measureText(text).width));
+  const baseY = h * CAPTION_Y;
   const k = pop(t - c.at, 0.12);
   g.save();
   g.translate(w / 2, baseY);
   g.scale(k, k);
-  let lit = -1;
-  words.forEach((x, i) => {
-    if (x.t <= t) lit = i;
-  });
-  let idx = 0;
-  rows.forEach((row, ri) => {
-    const widths = row.map((x) => g.measureText(x.text).width);
-    const total = widths.reduce((a, b) => a + b, 0) + space * (row.length - 1);
-    let x = -total / 2;
-    row.forEach((wd, wi) => {
-      const on = idx === lit;
-      outlined(g, wd.text, x, ri * lineH, size, on ? LIT : '#ffffff');
-      x += widths[wi] + space;
-      idx++;
-    });
-  });
+  g.font = `900 ${size}px ${FONT}`;
+  g.textBaseline = 'alphabetic';
+  g.textAlign = 'center';
+  outlined(g, text, 0, 0, size, c.big ? LIT : '#ffffff');
   g.restore();
   // the speaker's name tag over the caption
   if (c.who) {

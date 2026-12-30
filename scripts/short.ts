@@ -3,7 +3,7 @@
  * with `defineShort` (src/shorts). Each step's files go to out/shorts/<id>/.
  *
  *   npm run short -- setup                 once: the Kokoro voice model and a Python for it (scripts/shorts/kokoro.ts)
- *   npm run short -- new <id>              a new short in films/<id>.ts from a template, and its empty voiced file
+ *   npm run short -- new <id>              a new short in films/private/<id>.ts from a template, and its empty voiced file
  *   npm run short -- list                  the shorts, their length and lines
  *   npm run short -- voice <id>            every line spoken by Kokoro (a WAV a line) and each word's time into
  *                                          films/voiced/<id>.json (films/private/voiced/ for a short in films/private/),
@@ -68,7 +68,7 @@ function lines(): string {
   const out = s.lines.map((l) => {
     const sp = s.speakers[l.who];
     if (!sp) throw new Error(`line ${l.id}: no speaker '${l.who}'`);
-    return { id: l.id, voice: sp.voice, lang: sp.lang, speed: sp.speed ?? 1, pitch: sp.pitch ?? 0, text: l.text, say: l.say };
+    return { id: l.id, voice: sp.voice, lang: sp.lang, speed: sp.speed ?? 1, pitch: sp.pitch ?? 0, whisper: sp.whisper ?? false, text: l.text, say: l.say };
   });
   const file = `${dir}/lines.json`;
   writeFileSync(file, JSON.stringify(out, null, 1));

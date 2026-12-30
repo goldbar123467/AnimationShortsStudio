@@ -10,6 +10,26 @@ import { HAND_Y } from './rig';
  * alone.
  */
 
+/** A name on a tag, for a `sigil` over someone's head: `d.mark(id, 'sigil', at, dur, { draw: nameTag('Mayor'), size: 0.8, glow: '#000000' })`. */
+export const nameTag = (text: string, bg = '#ffffff', fg = '#1f222b') => (g: CanvasRenderingContext2D, s: number): void => {
+  const fit = (px: number) => (g.font = `900 ${px}px Inter, "DejaVu Sans", sans-serif`);
+  fit(s * 0.2);
+  const px = Math.min(s * 0.2, (s * 0.2 * s * 0.84) / g.measureText(text).width);
+  fit(px);
+  const w = Math.min(s * 0.98, g.measureText(text).width + px * 0.9);
+  g.fillStyle = bg;
+  g.strokeStyle = '#0b0d14';
+  g.lineWidth = s * 0.025;
+  g.beginPath();
+  g.roundRect((s - w) / 2, s / 2 - px * 0.85, w, px * 1.7, px * 0.5);
+  g.fill();
+  g.stroke();
+  g.fillStyle = fg;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(text, s / 2, s / 2 + px * 0.05);
+};
+
 const tex = new Map<string, THREE.Texture>();
 
 /** A mark's picture, drawn once: `glyph` names one of the drawings below. */

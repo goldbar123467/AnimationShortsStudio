@@ -1,7 +1,7 @@
 /**
  * Start a film: `npm run new -- my-film [--short | --story]` writes films/my-film.ts from a template with two people, a
- * set, a few shots and lines, ready to open in the Studio. `--short` makes it a vertical 9:16 film; `--story` a story
- * short (voiced, captioned: docs/story-shorts.md) and its empty films/voiced/my-film.json (`npm run short -- new`).
+ * set, a few shots and lines, ready to open in the Studio. `--short` makes it a vertical 9:16 film; `--story` an
+ * "In this town" short in films/private/ and its empty voiced/my-film.json (`npm run short -- new`).
  */
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 
@@ -10,13 +10,15 @@ if (!id || !/^[a-z0-9][a-z0-9-]*$/.test(id)) {
   console.error('usage: npm run new -- <id> [--short]   (lowercase letters, digits and dashes)');
   process.exit(1);
 }
-const file = `films/${id}.ts`;
+const short = process.argv.includes('--short');
+const story = process.argv.includes('--story');
+// a short is the owner's own video, so it starts where git doesn't look
+const dir = story ? 'films/private' : 'films';
+const file = `${dir}/${id}.ts`;
 if (existsSync(file)) {
   console.error(`${file} already exists`);
   process.exit(1);
 }
-const short = process.argv.includes('--short');
-const story = process.argv.includes('--story');
 const title = id.replace(/(^|-)([a-z])/g, (_, d: string, c: string) => `${d ? ' ' : ''}${c.toUpperCase()}`);
 const src = `/**
  * ${title}. Open it in the Studio (npm run dev, then pick it), render it with npm run record -- --film ${id}.
@@ -98,74 +100,79 @@ export default defineFilm({
 });
 `;
 const storySrc = `/**
- * ${title}: a story short. Voice it (npm run short -- voice ${id}), look at it (npm run dev, or
- * npm run review -- stills ${id} --at 1,3,5), make it (npm run short -- all ${id}). The format: docs/story-shorts.md.
+ * ${title}: an "In this town" short. The skill (.claude/skills/in-this-town) has the format and the steps; every call
+ * is in docs/story-shorts.md. The lines below are placeholders for the beats: write your own over them.
  */
-import { Director, type ShortLine, type Speaker, type Voiced } from '../src/shorts/director';
-import { defineShort } from '../src/shorts/short';
-import { easel } from '../src/shorts/props';
-import { CLASS } from '../src/shorts/sets/schoolPlaces';
+import type { V3 } from '../../src/engine/script';
+import { Director, type ShortLine, type Speaker, type Voiced } from '../../src/shorts/director';
+import { defineShort } from '../../src/shorts/short';
+import { CITY } from '../../src/shorts/sets/schoolPlaces';
 import voiced from './voiced/${id}.json';
 
+const NARR = { name: '', voice: 'am_adam', lang: 'en-us', pitch: 5, color: '#ffffff' } as const;
 const SPEAKERS: Record<string, Speaker> = {
-  narr: { name: '', voice: 'af_bella', lang: 'en-us', pitch: 3, color: '#ffffff' },
-  sam: { name: 'Sam', voice: 'am_puck', lang: 'en-us', pitch: 4, color: '#7fd0ff' },
-  teacher: { name: 'Teacher', voice: 'af_sarah', lang: 'en-us', speed: 0.95, color: '#ff9ac8' },
+  narr: { ...NARR, speed: 1.14 },
+  slow: { ...NARR, speed: 1.0 },
+  hush: { ...NARR, speed: 1.02, whisper: true },
 };
 
 const LINES: ShortLine[] = [
-  { id: 'N01', who: 'narr', text: 'In this school, nobody runs in class.' },
-  { id: 'S01', who: 'sam', text: 'Except me.' },
-  { id: 'T01', who: 'teacher', text: 'SAM!', say: 'Sam!' },
+  // 1. the hook, 2. the narrator's problem, and the hint
+  { id: 'N01', who: 'narr', text: 'In this town, everyone waves at midnight.', big: ['waves'] },
+  { id: 'N02', who: 'hush', text: 'Except me.', big: ['me'] },
+  // 3. three examples: funny, embarrassing, scary
+  // 4. the turn
+  { id: 'N10', who: 'narr', text: 'Then one night, something waved back.', big: ['back'] },
+  // 5. the stakes, 6. the twist, 7. the resolution
+  // 8. the last line, running into the first
+  { id: 'N20', who: 'slow', text: 'Everyone waved. Except me.', big: ['me'] },
 ];
 
-const N = Math.PI;
+const KID = 0.8;
 const S = 0;
 
 function plan(v: Voiced) {
-  // the last argument: whose mouth moves for which speaker (the narrator has none)
-  const d = new Director('${id}', '${title}', SPEAKERS, LINES, v, { sam: 'sam', teacher: 'teacher' });
-  const X = CLASS;
-  // the classroom stands at CLASS: walls 6 m off each side, the board 5 m in front (−z)
-  d.useSet('classroom');
-  d.music('bouncy', 0);
-  d.actor('sam', 'kid4', X.x - 3, X.z + 1.5, N / 2);
-  d.actor('teacher', 'teacher', X.x + 1.2, X.z - 2.8, S);
-  d.actor('rule', 'prop:rule', X.x - 2.4, X.z - 3.6, 0.3);
+  const d = new Director('${id}', '${title}', SPEAKERS, LINES, v, {});
+  // the night street: people on the road (z 1.9 to 5.2), the shops behind them, the camera across from them
+  const P = (x: number, y: number, z: number): V3 => [CITY.x + x, y, CITY.z + z];
+  d.useSet('cityNight');
+  d.vignette(0.4);
+  d.actor('me', 'kidGlasses', CITY.x + 2, 4.7, S, { scale: KID });
+  d.actor('mom', 'mom', CITY.x + 0.6, 3.3, S);
+  d.actor('neighbor', 'townC', CITY.x + 3.4, 3.3, S);
+  const others = ['mom', 'neighbor'];
+  const wide = (t: number) => ({ t, p: P(2, 2.2, 11), l: P(2, 1.1, 0), fov: 50 });
 
-  const rule = d.say('N01', { at: 0.4 });
-  d.stamp('NO RUNNING', rule.word('runs'), 1.2, { y: 0.2, size: 0.14, color: '#ff6a5a' });
-  d.shot('A1 the rule', [d.from(0, [X.x - 1.2, 1.5, X.z - 0.6], [X.x - 2.4, 1.4, X.z - 3.6], 50, 0.05)]);
+  d.music('quirky', 0, 1.5);
+  const rule = d.say('N01', { at: 0.05 });
+  d.mood('me', 'deadpan', 0);
+  for (const id of others) d.act(id, 'wave', rule.word('waves')).mood(id, 'happy', 0);
+  d.sfx('whoosh', rule.word('waves'), 0.5);
+  d.shot('A1 the town', [wide(0)]);
+  const curse = d.say('N02', { gap: 0.3 });
+  d.sfx('sting', curse.at, 0.5);
+  d.shot('A2 except me', [d.on('me', curse.at, { dist: 2, sy: 0.28, fov: 44, crop: true })]);
 
-  const me = d.say('S01');
-  d.act('sam', 'sprint', me.at).mood('sam', 'laugh', me.at);
-  d.walk('sam', X.x + 3, X.z + 1.5, 1.4, { at: me.at, e: 'linear' });
-  d.sfx('whoosh', me.at, 0.6);
-  d.shot('A2 Sam runs', [d.from(me.at, [X.x, 1.4, X.z + 4.4], [X.x, 1.0, X.z + 1.5], 56, 0.1)]);
+  const night = d.say('N10', { gap: 0.5 });
+  d.music('suspense', night.at, 2.2);
+  d.sfx('heartbeat', night.at, 0.8);
+  for (const id of others) d.act(id, 'freeze', night.at).mood(id, 'shock', night.word('back'));
+  d.shot('B1 one night', [d.on('mom', night.at, { dist: 2.1, side: 0.15, sy: 0.24, fov: 46, crop: true })]);
+  d.music('none', night.end);
+  d.impact(night.end + 0.1, { shake: 1.2, sound: 'slam' });
 
-  const stop = d.say('T01', { gap: 0.6 });
-  d.act('teacher', 'stomp', stop.at).mood('teacher', 'angry', stop.at);
-  d.act('sam', 'freeze', stop.at).mood('sam', 'shock', stop.at);
-  d.music('none', stop.at);
-  d.sfx('slam', stop.at, 0.7);
-  d.stamp('SAM!', stop.at + 0.05, 0.9, { y: 0.22, size: 0.16, color: '#ff5a5a' });
-  d.shot('A3 the teacher', [d.on('teacher', stop.at, { dist: 2.4, side: -0.3, sy: 0.12, ly: 0.3, fov: 44 })], 0.25);
-  return d.plan(d.t + 0.4);
+  const last = d.say('N20', { gap: 0.4 });
+  for (const id of others) d.act(id, 'idle', last.at).mood(id, 'happy', last.at);
+  // back out to the first frame's own picture, so it plays round again
+  d.shot('C1 except me', [d.on('me', last.at, { dist: 2, sy: 0.28, fov: 44, crop: true }), d.on('me', last.end, { dist: 1.9, sy: 0.28, fov: 44, crop: true }), wide(d.t)]);
+  return d.plan(d.t);
 }
 
-export default defineShort({
-  id: '${id}',
-  title: '${title}',
-  speakers: SPEAKERS,
-  lines: LINES,
-  voiced: voiced as Voiced,
-  plan,
-  props: { rule: () => easel('#ffffff', [['THE RULES', 0.22, 0.16, '#1b2a5e'], ['NO RUNNING', 0.55, 0.22, '#d8342a']]) },
-});
+export default defineShort({ id: '${id}', title: '${title}', speakers: SPEAKERS, lines: LINES, voiced: voiced as Voiced, plan });
 `;
 if (story) {
-  mkdirSync('films/voiced', { recursive: true });
-  if (!existsSync(`films/voiced/${id}.json`)) writeFileSync(`films/voiced/${id}.json`, '{}\n');
+  mkdirSync(`${dir}/voiced`, { recursive: true });
+  if (!existsSync(`${dir}/voiced/${id}.json`)) writeFileSync(`${dir}/voiced/${id}.json`, '{}\n');
 }
 writeFileSync(file, story ? storySrc : src);
 console.log(`${file} · open it in the Studio: npm run dev, then ${title}${story ? `; voice it with npm run short -- voice ${id}` : ''}`);

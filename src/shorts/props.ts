@@ -800,6 +800,39 @@ export function newsBoard(lines: [string, number, number, string][] = [['HEADLIN
   return g;
 }
 
+/** One picture of a `bigScreen`: its color, its lines (`[text, y, size, color]`), and anything drawn over them. */
+export interface Page {
+  bg: string;
+  lines: [string, number, number, string][];
+  draw?: (g: CanvasRenderingContext2D, w: number, h: number) => void;
+  /** The light it throws on the street, if any. */
+  glow?: string;
+}
+
+/** A lit screen 4 × 2.7 m, its middle at the origin, for the front of a building: `userData.show(n)` puts up its nth page. */
+export function bigScreen(pages: Page[]): THREE.Group {
+  const g = new THREE.Group();
+  g.add(block(4.3, 3.0, 0.2, '#1b1f2b', 0, 0, -0.12));
+  const faces = pages.map((p) => {
+    const m = painted(4, 2.7, p.bg, p.lines, true);
+    if (p.draw) {
+      const c = ((m.material as THREE.MeshBasicMaterial).map as THREE.CanvasTexture).image as HTMLCanvasElement;
+      p.draw(c.getContext('2d')!, c.width, c.height);
+    }
+    return m;
+  });
+  const light = new THREE.PointLight('#ffffff', 0, 16, 1.2);
+  light.position.set(0, -0.6, 2.2);
+  g.add(...faces, light);
+  g.userData.show = (n: number) => {
+    faces.forEach((f, i) => (f.visible = i === n));
+    light.color.set(pages[n]?.glow ?? '#000000');
+    light.intensity = pages[n]?.glow ? 11 : 0;
+  };
+  g.userData.show(0);
+  return g;
+}
+
 /** A flying saucer, 8 m across: a silver disc, a glass dome, lights round the rim, a glow underneath. */
 function saucer(): THREE.Group {
   const g = new THREE.Group();

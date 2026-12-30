@@ -12,6 +12,7 @@ the music cues (track, start). Each music cue starts its track from its first be
 
 import json
 import os
+import subprocess
 import sys
 
 import numpy as np
@@ -342,6 +343,33 @@ def grind():
     return out + drum_track(140, 4, drums, {"k": kick(0.7), "c": clap(0.5), "h": hat(0.18), "H": hat(0.3)})
 
 
+def quirky():
+    """A deadpan storyteller's loop: a detuned toy synth on a sly minor riff, a soft round bass, a lazy lo-fi beat."""
+
+    def toy(m, d):
+        t = t_of(d + 0.12)
+        # the tape under it drags: a slow wobble in the pitch
+        f = midi(m) * (1 + 0.004 * np.sin(2 * np.pi * 0.9 * t + m))
+        ph = 2 * np.pi * np.cumsum(f) / SR
+        return lp((np.sign(np.sin(ph)) * 0.35 + np.sin(ph) + 0.4 * np.sin(2 * ph * 1.004)) * np.exp(-t / 0.45), 2600) * env(len(t), 0.006, 0.09)
+
+    def round_(m, d):
+        t = t_of(d + 0.08)
+        return (np.sin(2 * np.pi * midi(m) * t) + 0.25 * np.sin(4 * np.pi * midi(m) * t)) * env(len(t), 0.01, 0.08)
+
+    riff = [[69, None, 72, None, 71, 69, None, 64], [None, 65, None, 69, None, 68, None, None], [67, None, 71, None, 74, None, 71, 67], [None, 68, None, 71, 76, None, None, None]]
+    roots = [45, 41, 43, 40]
+    notes, bass, chords, drums = [], [], [], []
+    for b in range(4):
+        notes += eighths(b, riff[b])
+        r = roots[b]
+        bass += [(b * 4, r, 1.2), (b * 4 + 1.5, r + 7, 0.4), (b * 4 + 2.5, r, 0.9)]
+        chords += [(b * 4 + off, r + 12 + i, 0.3) for off in (1, 3) for i in (0, 4 if r in (41, 43, 40) else 3, 7)]
+        drums += [(b * 4, "k"), (b * 4 + 2.5, "k"), (b * 4 + 1, "c"), (b * 4 + 3, "c")] + [(b * 4 + i * 0.5, "h") for i in range(8)]
+    out = render(104, 4, [(toy, notes, 0.34), (round_, bass, 0.5), (toy, chords, 0.09)], 1.0)
+    return lp(out + drum_track(104, 4, drums, {"k": kick(0.6), "c": clap(0.22), "h": hat(0.16)}), 6500)
+
+
 def suspense():
     """Tension: a low drone, a heartbeat kick, high string tremolo, a clock ticking, a brass hit each bar."""
     beat = 60 / 80
@@ -441,7 +469,7 @@ def holy():
     return out
 
 
-TRACKS = {"oldtime": (oldtime, 0.9), "holy": (holy, 1.0), "grind": (grind, 0.85), "suspense": (suspense, 1.0), "boss": (boss, 0.85), "bouncy": (bouncy, 0.85), "sad": (sad, 0.9), "warm": (warm, 0.9), "march": (march, 0.85), "tense": (tense, 0.9), "epic": (epic, 0.85), "hype": (hype, 0.85)}
+TRACKS = {"quirky": (quirky, 1.0), "oldtime": (oldtime, 0.9), "holy": (holy, 1.0), "grind": (grind, 0.85), "suspense": (suspense, 1.0), "boss": (boss, 0.85), "bouncy": (bouncy, 0.85), "sad": (sad, 0.9), "warm": (warm, 0.9), "march": (march, 0.85), "tense": (tense, 0.9), "epic": (epic, 0.85), "hype": (hype, 0.85)}
 
 # ---- the sound gags
 
@@ -1202,6 +1230,13 @@ def reverb(x, wet=0.16, length=1.1):
     return x + fftconvolve(x, ir)[: len(x)] * wet
 
 
+def song(path):
+    """A music file of the owner's own, as loud as the tracks made here."""
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], check=True, capture_output=True).stdout
+    x = np.frombuffer(raw, dtype=np.float32).astype(np.float64)
+    return x * 0.37 / max(1e-6, np.sqrt(np.mean(x**2)))
+
+
 def main():
     if len(sys.argv) != 4:
         sys.exit(__doc__)
@@ -1226,12 +1261,15 @@ def main():
     cues = tl["music"]
     for i, c in enumerate(cues):
         end = cues[i + 1]["at"] if i + 1 < len(cues) else tl["dur"] + 0.5
-        if c["track"] == "none" or c["track"] not in TRACKS:
+        if c["track"] == "none":
             continue
-        fn, g = TRACKS[c["track"]]
         if c["track"] not in loops:
-            loops[c["track"]] = fn()
-        loop = loops[c["track"]] * g * (c.get("vol") or 1.0)
+            if c["track"] in TRACKS:
+                fn, g = TRACKS[c["track"]]
+                loops[c["track"]] = fn() * g
+            else:
+                loops[c["track"]] = song(c["track"])
+        loop = loops[c["track"]] * (c.get("vol") or 1.0)
         span = int((end - c["at"]) * SR) + int(0.3 * SR)
         x = np.tile(loop, span // len(loop) + 1)[:span]
         # in quickly, out over the next cue's first moment
@@ -1252,7 +1290,7 @@ def main():
     a, r = np.exp(-1 / (0.02 * SR)), np.exp(-1 / (0.3 * SR))
     follow = lfilter([1 - r], [1, -r], level)
     follow = np.maximum(follow, lfilter([1 - a], [1, -a], level))
-    duck = 1 - 0.6 * np.clip(follow / 0.12, 0, 1)
+    duck = 1 - 0.45 * np.clip(follow / 0.12, 0, 1)
     # the place's sound dips a little under the voices, less than the music does
     mix = voice * 1.0 + music * 0.22 * duck + fx * 0.55 + air * (1 - 0.35 * np.clip(follow / 0.12, 0, 1))
     mix = np.tanh(mix * 1.1) / 1.1
