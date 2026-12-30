@@ -13,14 +13,15 @@ This is the owner's. It is the brief for every video.
 
 > You are a viral short-form video creator. Make a complete 30–45 second "In this town" video, vertical 9:16, ready to post on TikTok/Reels/Shorts. Your only goal is to keep viewers watching to the last second.
 >
-> Story structure:
-> 1. HOOK (first 2 seconds): "In this town, everyone ____." Make the rule strange enough that people stop scrolling.
-> 2. "Except me." Say it like it's a curse.
-> 3. ESCALATION: 3 examples, each worse than the last. Start funny, then make it embarrassing, then make it actually scary.
-> 4. THE TURN: "Then one night…" Something goes wrong, and only the narrator notices.
+> Story structure (one story with a beginning, a turn and an end, not a list of jokes):
+> 1. HOOK (first 2 seconds): "In this town, ____." A rule or a change so strange that people stop scrolling, and it starts the plot: the ending has to come from it.
+> 2. THE NARRATOR'S PROBLEM: one line on why this is bad or embarrassing for them. This is what the ending pays off.
+> 3. ESCALATION: 3 quick examples, each bigger than the last, each a joke you can see.
+> 4. THE TURN: "Then one night…" Something goes wrong because of the hook.
 > 5. STAKES: someone the narrator loves is in real danger. Short, breathless sentences.
-> 6. TWIST: the narrator's "curse" is the only reason everyone survives. It must follow the town's rule logically.
-> 7. LAST LINE: a chill-inducing punchline, or a line that loops back to the first one so it rewatches seamlessly.
+> 6. TWIST: something the viewer already saw turns out to matter: who did it, or what saves everyone. The narrator's problem is what wins.
+> 7. RESOLUTION: finish the story. Show what happened to the villain, the town and the narrator, and answer line 2. A cliffhanger into the next episode is allowed, but a finished story is preferred.
+> 8. LAST LINE: short, and better if it plays into the first line when the video loops.
 >
 > Script rules: under 120 words, first person, sentences of 3–8 words, a new beat every 2 seconds, and a hint at the twist early. Intense, but no gore.
 >
@@ -38,12 +39,20 @@ This is the owner's. It is the brief for every video.
 
 ## 2. The story comes first
 
-The script decides whether the video works, so settle it before building. What has made the difference:
+A script can hit every beat and still be a bad story: the jokes don't cause the ending, and nobody wants anything. Before building, say the story in one breath with "so" and "but" between its parts. If it only works with "and then", it is still a list.
 
-- The rule is something you can see in one shot, and the twist is that rule taken at its word. A viewer who rewatches should find it was there all along.
-- The hint is said plainly in the first few lines, and comes back word for word at the twist.
+> The town fires its superheroes, so it leans on Claude, and the narrator only carries the charger. But a fired hero steals the power, so Claude dies. But the narrator has a charger, so he plugs Claude into the villain. So the villain gets a job, and the narrator gets a cape.
+
+- The villain or the danger comes from the hook, and is on screen in the first shots.
+- The narrator's problem and the thing that wins are the same object, job or habit.
 - Every line has a picture, and most have a joke in the picture that the words don't mention.
-- Nobody is likened to an animal or laughed at for their race, skin, hair, body or name. Brands by name and color, no logos.
+- Nobody is likened to an animal or laughed at for their race, skin, hair, body or name.
+
+### The series: Claude and Charger Boy
+
+The town's old superheroes are out of a job, and Claude Code does it now, with a sixth-grade boy as his partner: Batman and Robin, solving the town's problems and crimes. Claude fixes things the way code does (undo, drag and drop, a changed label); the boy does the one thing Claude can't. Each episode is its own finished story.
+
+Their looks are `claude` (his mark on his chest), `sidekick`, and `sidekickHero` with the cape he earns in episode 1. `burst` in `src/shorts/rig.ts` draws Claude's mark for signs and the signal on the moon. Captain Volt, the fired hero who came back, now works as the town's charger.
 
 ## 3. What the prompt means here
 
@@ -51,12 +60,13 @@ The script decides whether the video works, so settle it before building. What h
 
 | The prompt says | What does it |
 |---|---|
-| Storyteller voice | The trend's voice is a deep man's, sped up and pitched up: `am_adam`, `pitch: 5`, `speed: 1.28` |
-| Punch the twist | A second speaker, the same voice slower (`speed: 1.08`), with a `gap` before it |
+| Storyteller voice | The trend's voice is a deep man's, sped up and pitched up: `am_adam`, `pitch: 5`, `speed: 1.14`. Faster than that is hard to follow |
+| Punch the twist | A second speaker, the same voice at `speed: 1.0`, with a `gap` before it |
 | Whisper | A third, the same voice with `whisper: true` |
+| Cuts | One shot a sentence, about 1.5 s each on average, longer on a punchline. An average near 1 s is too fast |
 | Key words bigger | `big: ['tacos']` on the line; captions are always one word at a time, at 72% of the frame's height |
 | Night-time town | `cityNight`, its street at `CITY` |
-| Dark, building music | `quirky`, then `suspense` from "Then one night", `none` just before the twist |
+| Dark, building music | `quirky` (volume 1.5), then `suspense` (2.2) from "Then one night", `none` just before the twist. A music file the owner gives goes in `films/private/music/` and is named by its path: `d.music('films/private/music/song.mp3', 0)` |
 | Biggest moment | `d.impact(t, { shake: 1.2, sound: 'slam' })`, and one with `boom` on the reveal |
 | The loop | The last shot's last camera key is the first shot's first, with everyone back in place |
 | No end card | No `d.card`, `d.title` or fade |
