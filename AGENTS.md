@@ -7,6 +7,7 @@ The owner's prompt is in the `in-this-town` skill, `.claude/skills/in-this-town/
 ## Use your judgment
 
 - Go from the idea to the finished video without stopping for approval. Pick the story, the cast, the jokes and the shots yourself, and say what you chose. Ask only when an answer would change the whole video and you can't tell which way.
+- Make videos yourself, inline, one at a time, without subagents. The owner would rather wait than spend the usage.
 - The sets, acts, looks and sounds are a starting kit, not a menu. When a story needs something the Studio doesn't have (a prop, a place, a move, a camera trick, a sound, a piece of the engine), build it.
 - Numbers in the docs and the skill (distances, speeds, lens sizes) are what worked before. Change them when the picture is better for it.
 
