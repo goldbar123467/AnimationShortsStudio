@@ -43,8 +43,9 @@ A script can hit every beat and still be a bad story: the jokes don't cause the 
 
 > The town fires its superheroes, so it leans on Claude, and the narrator only carries the charger. But a fired hero steals the power, so Claude dies. But the narrator has a charger, so he plugs Claude into the villain. So the villain gets a job, and the narrator gets a cape.
 
+- The hook is two or three short lines in the first 5 seconds: the strange rule, what is wrong with it, and why it is the narrator's problem. The last one confesses or contradicts ("And I made him.").
 - The villain or the danger comes from the hook, and is on screen in the first shots.
-- The narrator's problem and the thing that wins are the same object, job or habit.
+- The narrator's problem and the thing that wins are the same object, job or habit. It is first seen as a joke, unexplained, in the first third.
 - Every line has a picture, and most have a joke in the picture that the words don't mention.
 - Nobody is likened to an animal or laughed at for their race, skin, hair, body or name.
 
@@ -52,7 +53,7 @@ A script can hit every beat and still be a bad story: the jokes don't cause the 
 
 The town's old superheroes are out of a job, and Claude Code does it now, with a sixth-grade boy as his partner: Batman and Robin, solving the town's problems and crimes. Claude fixes things the way code does (undo, drag and drop, a changed label); the boy does the one thing Claude can't. Each episode is its own finished story.
 
-Their looks are `claude` (his mark on his chest), `sidekick`, and `sidekickHero` with the cape he earns in episode 1. `burst` in `src/shorts/rig.ts` draws Claude's mark for signs and the signal on the moon. Captain Volt, the fired hero who came back, now works as the town's charger.
+Their looks are `claude` (his mark on his chest), `sidekick`, and `sidekickHero` with the cape he earns in episode 1. `burst` in `src/shorts/rig.ts` draws Claude's mark for signs and the signal on the moon. Captain Volt, the fired hero who came back in episode 1, now works as the town's charger. In episode 2 the boy copied Claude into one who only says yes; that copy, Claude (1), now lives on the moon.
 
 ## 3. What the prompt means here
 
@@ -63,11 +64,12 @@ Their looks are `claude` (his mark on his chest), `sidekick`, and `sidekickHero`
 | Storyteller voice | The trend's voice is a deep man's, sped up and pitched up: `am_adam`, `pitch: 5`, `speed: 1.14`. Faster than that is hard to follow |
 | Punch the twist | A second speaker, the same voice at `speed: 1.0`, with a `gap` before it |
 | Whisper | A third, the same voice with `whisper: true` |
-| Cuts | One shot a sentence, about 1.5 s each on average, longer on a punchline. An average near 1 s is too fast |
+| Cuts | One shot a sentence, about 1.5 s each on average, longer on a punchline. An average near 1 s is too fast. One thing happens in a shot: what tires a viewer is several at once, more than the cut |
+| Pictures | Every third or fourth shot is the object being named, with no face in it |
 | Key words bigger | `big: ['tacos']` on the line; captions are always one word at a time, at 72% of the frame's height |
-| Night-time town | `cityNight`, its street at `CITY` |
-| Dark, building music | `quirky` (volume 1.5), then `suspense` (2.2) from "Then one night", `none` just before the twist. A music file the owner gives goes in `films/private/music/` and is named by its path: `d.music('films/private/music/song.mp3', 0)` |
-| Biggest moment | `d.impact(t, { shake: 1.2, sound: 'slam' })`, and one with `boom` on the reveal |
+| Night-time town | `cityDusk` for the jokes, `cityNight` from the turn, the same street at `CITY`: the light changing says the story has |
+| Dark, building music | `town` (volume 1.2), `townDark` (1.4) from "Then one night", `none` just before the twist, `townHome` (1.35) after it: one tune in three moods, written to the trend's own sound. A music file the owner gives goes in `films/private/music/` and is named by its path: `d.music('films/private/music/song.mp3', 0)` |
+| Biggest moment | `d.impact(t, { shake: 1.2, sound: 'slam' })`, once. Add `lines: false` where the picture or a key word has to be seen, and put a loud sound after the word, not on it |
 | The loop | The last shot's last camera key is the first shot's first, with everyone back in place |
 | No end card | No `d.card`, `d.title` or fade |
 
