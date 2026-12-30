@@ -116,10 +116,10 @@ export function citySet(quality: 'low' | 'high', night = false): CutSet {
   b.add(BENCH.x, 0.42, BENCH.z, 1.6, 0.08, 0.45, c('#8a5a32'));
   b.add(BENCH.x, 0.7, BENCH.z - 0.22, 1.6, 0.4, 0.08, c('#8a5a32'));
   for (const dx of [-0.7, 0.7]) b.add(BENCH.x + dx, 0.21, BENCH.z, 0.08, 0.42, 0.4, c('#2c3040'));
-  // trees on the grass between the street and the highway
-  for (let x = -40; x <= 40; x += 8) {
-    b.add(x + 2, 1.0, 6.9, 0.35, 2.0, 0.35, c('#7a5232'));
-    b.add(x + 2, 2.4, 6.9, 1.8, 1.4, 1.8, c('#3f9a3a'));
+  // trees on the grass between the street and the highway, none in front of the tower: a camera across the street sees it
+  for (let x = -42; x <= 38; x += 8) {
+    b.add(x, 1.0, 6.9, 0.35, 2.0, 0.35, c('#7a5232'));
+    b.add(x, 2.4, 6.9, 1.8, 1.4, 1.8, c('#3f9a3a'));
   }
   const solid = b.build(new THREE.MeshLambertMaterial(), quality === 'high');
   solid.receiveShadow = true;
@@ -127,14 +127,15 @@ export function citySet(quality: 'low' | 'high', night = false): CutSet {
   const name = sign(3.6, 0.7, '#f3efe4', '#6b2d24', 'TALLEST BUILDING');
   name.position.set(T.x, T.h - 0.5, F + 0.04);
   group.add(name);
-  const grass = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshLambertMaterial({ color: '#78c25a' }));
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshLambertMaterial({ color: night ? '#35633a' : '#78c25a' }));
   grass.rotation.x = -Math.PI / 2;
   grass.position.y = -0.005;
   grass.receiveShadow = true;
   group.add(grass);
   if (night) {
     group.add(gradientSky('#060a1e', '#141c44', '#2a2a5a', 220));
-    setLights(group, { sky: '#7f8fd8', ground: '#2a3050', fill: 0.75, sun: '#c4d0f8', sunI: 0.6, sunAt: [-10, 24, 12], shadows: false });
+    // the key light comes low and warm from across the street, like lamps there: it lights the faces turned to the camera
+    setLights(group, { sky: '#7f8fd8', ground: '#2a3050', fill: 0.75, sun: '#ffd9a8', sunI: 1.5, sunAt: [5, 9, 22], shadows: false });
     // the lampposts' warm pools
     for (const x of LAMPS.x) {
       const lamp = new THREE.PointLight('#ffcf80', 7, 7, 1.6);

@@ -10,7 +10,7 @@ import { h } from '../util/dom';
 
 /** What a story short's plan holds that the timeline shows (`src/shorts/director.ts` ShortPlan). */
 interface ShortTracks {
-  captions: { at: number; end: number; who: string; words: { w: string }[] }[];
+  captions: { at: number; end: number; who: string; word: string }[];
   acts: Record<string, { t: number; v: string }[]>;
   faces: Record<string, { t: number; v: string }[]>;
   stamps: { at: number; text: string }[];
@@ -57,7 +57,7 @@ export function timeline(def: FilmDef, seek: (t: number) => void): Timeline {
     rows.push(
       track('captions', (l) =>
         plan.captions.forEach((c) => {
-          const text = c.words.map((w) => w.w).join(' ');
+          const text = c.word;
           l.append(h('div.seg', { title: `${c.who ? `${c.who}: ` : ''}${text}  (${c.at.toFixed(2)}–${c.end.toFixed(2)} s)`, style: { left: pct(c.at), width: pct(Math.max(0.05, c.end - c.at)), background: c.who ? '#1e4a58' : '#2a3442' } }, text));
         }),
       ),

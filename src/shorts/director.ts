@@ -1,6 +1,6 @@
 /**
  * A story short's director: a vertical film told in the style of a blocky-avatar story video (a narrator's voice, big
- * word-by-word captions, quick cuts, stamped words, sound gags), shot with the film player.
+ * one-word captions, quick cuts, stamped words, sound gags), shot with the film player.
  * A short is written as calls on a `Director`: lines spoken (timed by their real voice, `films/voiced/<id>.json`), actors
  * placed, walked and hopped, their acts, faces and hats, camera shots built around a face, sounds and music cues,
  * stamps (big words over the picture) and a closing card. `plan()` gives the engine's `CutsceneScript` and the
@@ -19,6 +19,8 @@ export interface Speaker {
   speed?: number;
   /** Semitones up (a child's voice from an adult one: `scripts/shorts/voice.py`). */
   pitch?: number;
+  /** Whispered: the same voice with its hum taken out (`scripts/shorts/voice.py`). */
+  whisper?: boolean;
   /** The name tag's color. */
   color: string;
 }
@@ -31,6 +33,8 @@ export interface ShortLine {
   text: string;
   /** What the voice says, where the caption's spelling reads wrong aloud. */
   say?: string;
+  /** The words of it that matter, drawn bigger and lit. */
+  big?: string[];
 }
 
 /** A word of a line and when it is heard, s from the line's start (or, in a plan, from the film's). */
@@ -46,14 +50,16 @@ export interface VoicedLine {
 }
 export type Voiced = Record<string, VoicedLine>;
 
-/** A caption: a few words of a line on screen together, the word being said lit. */
+/** A caption: one word, on screen as it is said. */
 export interface Caption {
   at: number;
   end: number;
   /** The speaker's name tag ('' for the narrator) and its color. */
   who: string;
   color: string;
-  words: Word[];
+  word: string;
+  /** A key word (`ShortLine.big`). */
+  big: boolean;
 }
 
 /** Big words stamped over the picture (RANK 3), popping in and shaking. */
@@ -257,10 +263,6 @@ export interface CamOn {
   /** Let the hat go out of the top (an extreme close-up). */
   crop?: boolean;
 }
-/** Words on a caption at most, and its letters at most. */
-const CAP_WORDS = 3;
-const CAP_LETTERS = 17;
-
 /** An estimate for a line not yet voiced: about three words a second. */
 export function estimate(text: string): VoicedLine {
   const ws = text.split(/\s+/).filter(Boolean);
@@ -274,28 +276,8 @@ export function estimate(text: string): VoicedLine {
   return { dur: t + 0.05, words };
 }
 
-/** A line's words cut into captions of a few words, breaking after punctuation. */
-export function chunk(words: Word[]): Word[][] {
-  const out: Word[][] = [];
-  let cur: Word[] = [];
-  let letters = 0;
-  for (const w of words) {
-    if (cur.length && (cur.length >= CAP_WORDS || letters + w.w.length > CAP_LETTERS)) {
-      out.push(cur);
-      cur = [];
-      letters = 0;
-    }
-    cur.push(w);
-    letters += w.w.length + 1;
-    if (/[,.!?…:]$/.test(w.w)) {
-      out.push(cur);
-      cur = [];
-      letters = 0;
-    }
-  }
-  if (cur.length) out.push(cur);
-  return out;
-}
+/** A word as it is looked up: small letters, its punctuation off. */
+const bare = (w: string) => w.toLowerCase().replace(/[^\w']/g, '');
 
 /** A board square's center (a1 to h8), squares `size` m across, a1 at −x and +z (rank 8 toward −z). */
 export function square(name: string, size = 3): { x: number; z: number } {
@@ -397,12 +379,13 @@ export class Director {
     const words = v.words.map((w) => ({ w: w.w, t: at + w.t, e: at + w.e }));
     this.voices.push({ at, id, dur: v.dur, silent: o.caption === false || undefined });
     // a voice in a chorus is heard but not captioned (`caption: false`); `also` moves more mouths with it
-    if (o.caption !== false) for (const c of chunk(words)) this.captions.push({ at: c[0].t, end: c[c.length - 1].e, who: sp?.name ?? '', color: sp?.color ?? '#ffffff', words: c });
+    const big = new Set((l.big ?? []).map(bare));
+    if (o.caption !== false) for (const w of words) this.captions.push({ at: w.t, end: w.e, who: sp?.name ?? '', color: sp?.color ?? '#ffffff', word: w.w, big: big.has(bare(w.w)) });
     for (const actor of [this.speaksAs[l.who], ...(o.also ?? [])]) if (actor) (this.talk[actor] ??= []).push(...words);
     const end = at + v.dur;
     if (!o.keep) this.t = end + (o.gap ?? 0.12);
     const word = (w: string, n = 0) => {
-      const hits = words.filter((x) => x.w.toLowerCase().replace(/[^\w']/g, '') === w.toLowerCase());
+      const hits = words.filter((x) => bare(x.w) === bare(w));
       const hit = hits[n] ?? hits[0];
       if (!hit) throw new Error(`short ${this.id}: no word '${w}' in ${id}`);
       return hit.t;

@@ -342,6 +342,33 @@ def grind():
     return out + drum_track(140, 4, drums, {"k": kick(0.7), "c": clap(0.5), "h": hat(0.18), "H": hat(0.3)})
 
 
+def quirky():
+    """A deadpan storyteller's loop: a detuned toy synth on a sly minor riff, a soft round bass, a lazy lo-fi beat."""
+
+    def toy(m, d):
+        t = t_of(d + 0.12)
+        # the tape under it drags: a slow wobble in the pitch
+        f = midi(m) * (1 + 0.004 * np.sin(2 * np.pi * 0.9 * t + m))
+        ph = 2 * np.pi * np.cumsum(f) / SR
+        return lp((np.sign(np.sin(ph)) * 0.35 + np.sin(ph) + 0.4 * np.sin(2 * ph * 1.004)) * np.exp(-t / 0.45), 2600) * env(len(t), 0.006, 0.09)
+
+    def round_(m, d):
+        t = t_of(d + 0.08)
+        return (np.sin(2 * np.pi * midi(m) * t) + 0.25 * np.sin(4 * np.pi * midi(m) * t)) * env(len(t), 0.01, 0.08)
+
+    riff = [[69, None, 72, None, 71, 69, None, 64], [None, 65, None, 69, None, 68, None, None], [67, None, 71, None, 74, None, 71, 67], [None, 68, None, 71, 76, None, None, None]]
+    roots = [45, 41, 43, 40]
+    notes, bass, chords, drums = [], [], [], []
+    for b in range(4):
+        notes += eighths(b, riff[b])
+        r = roots[b]
+        bass += [(b * 4, r, 1.2), (b * 4 + 1.5, r + 7, 0.4), (b * 4 + 2.5, r, 0.9)]
+        chords += [(b * 4 + off, r + 12 + i, 0.3) for off in (1, 3) for i in (0, 4 if r in (41, 43, 40) else 3, 7)]
+        drums += [(b * 4, "k"), (b * 4 + 2.5, "k"), (b * 4 + 1, "c"), (b * 4 + 3, "c")] + [(b * 4 + i * 0.5, "h") for i in range(8)]
+    out = render(104, 4, [(toy, notes, 0.34), (round_, bass, 0.5), (toy, chords, 0.09)], 1.0)
+    return lp(out + drum_track(104, 4, drums, {"k": kick(0.6), "c": clap(0.22), "h": hat(0.16)}), 6500)
+
+
 def suspense():
     """Tension: a low drone, a heartbeat kick, high string tremolo, a clock ticking, a brass hit each bar."""
     beat = 60 / 80
@@ -441,7 +468,7 @@ def holy():
     return out
 
 
-TRACKS = {"oldtime": (oldtime, 0.9), "holy": (holy, 1.0), "grind": (grind, 0.85), "suspense": (suspense, 1.0), "boss": (boss, 0.85), "bouncy": (bouncy, 0.85), "sad": (sad, 0.9), "warm": (warm, 0.9), "march": (march, 0.85), "tense": (tense, 0.9), "epic": (epic, 0.85), "hype": (hype, 0.85)}
+TRACKS = {"quirky": (quirky, 1.0), "oldtime": (oldtime, 0.9), "holy": (holy, 1.0), "grind": (grind, 0.85), "suspense": (suspense, 1.0), "boss": (boss, 0.85), "bouncy": (bouncy, 0.85), "sad": (sad, 0.9), "warm": (warm, 0.9), "march": (march, 0.85), "tense": (tense, 0.9), "epic": (epic, 0.85), "hype": (hype, 0.85)}
 
 # ---- the sound gags
 

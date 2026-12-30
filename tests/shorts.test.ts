@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import type * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { Director, MARK_SOUND, chunk, estimate, square } from '../src/shorts/director';
+import { Director, MARK_SOUND, estimate, square } from '../src/shorts/director';
 import { ACTS, FACES, LOOKS } from '../src/shorts/rig';
 import { PROP_NAMES } from '../src/shorts/props';
 import { airTrack, foley, isShort, type ShortFilm } from '../src/shorts/short';
@@ -101,14 +101,13 @@ describe('story shorts', () => {
 });
 
 describe('the director', () => {
-  it('breaks captions after punctuation and at three words or 17 letters', () => {
-    const v = estimate('In this school, nobody is allowed to be cringe except me.');
-    const c = chunk(v.words).map((ws) => ws.map((w) => w.w).join(' '));
-    expect(c[0]).toBe('In this school,');
-    for (const line of c) {
-      expect(line.split(' ').length).toBeLessThanOrEqual(3);
-      expect(line.length).toBeLessThanOrEqual(18);
-    }
+  it('captions a line one word at a time, its key words big', () => {
+    const d = new Director('t', 'T', { narr: { name: '', voice: 'am_adam', lang: 'en-us', color: '#ffffff' } }, [{ id: 'L1', who: 'narr', text: 'Everyone clicks Accept, always.', big: ['accept'] }], {}, {});
+    d.say('L1');
+    d.shot('A1', [{ t: 0, p: [0, 1.5, 5], l: [0, 1.5, 0], fov: 50 }]);
+    const c = d.plan(5).captions;
+    expect(c.map((x) => x.word)).toEqual(['Everyone', 'clicks', 'Accept,', 'always.']);
+    expect(c.map((x) => x.big)).toEqual([false, false, true, false]);
   });
 
   it('estimates a line before it is voiced, words in order', () => {

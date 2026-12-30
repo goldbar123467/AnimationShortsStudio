@@ -5,11 +5,12 @@ text-to-speech model, one WAV a line, and when each word of it is heard, for the
     <kokoro>/venv/bin/python -I scripts/shorts/voice.py <lines.json> <out dir> <voiced.json> [--kokoro <dir>]
 
 lines.json is `npm run short -- lines <id>`'s list: id, voice, lang, speed, text (the caption), say (what is spoken,
-where the caption's spelling reads wrong aloud) and pitch (semitones up: a child's voice from an adult one). The model is fetched by scripts/shorts/fetch-voice.sh.
+where the caption's spelling reads wrong aloud), pitch (semitones up: a child's voice from an adult one) and whisper.
+The model is fetched by scripts/shorts/kokoro.ts.
 
 Kokoro gives no word times, so they are worked out from the sound: the line's pauses (quiet stretches) are matched to
 its punctuation in order, which splits it into clauses heard exactly; within a clause each word takes a share of the
-time by its count of phonemes. Captions show two to four words at a time, so a word a few hundredths off never shows.
+time by its count of phonemes. A caption is a word at a time, so a word a few hundredths off never shows.
 """
 
 import json
@@ -122,6 +123,33 @@ def word_times(k, text, lang, audio, sr):
     return out, first * HOP, last * HOP
 
 
+def whispered(x, sr):
+    """
+    The same voice in a whisper: each moment's vocal shape (its linear prediction, the throat and mouth) kept, and the
+    hum of the vocal cords through it swapped for breath, with a little of the voice left under for the words to hold.
+    """
+    from scipy.linalg import solve_toeplitz
+    from scipy.signal import butter, lfilter, sosfilt
+
+    n, hop, order = int(sr * 0.03), int(sr * 0.0075), 22
+    win = np.hanning(n)
+    breath = np.random.default_rng(7).standard_normal(len(x) + n)
+    out = np.zeros(len(x) + n)
+    pad = np.concatenate([x, np.zeros(n)])
+    for i in range(0, len(x), hop):
+        f = pad[i : i + n] * win
+        r = np.correlate(f, f, "full")[n - 1 : n + order]
+        if r[0] < 1e-6:
+            continue
+        r[0] *= 1.0005
+        a = solve_toeplitz(r[:-1], r[1:])
+        gain = np.sqrt(max(r[0] - np.dot(a, r[1:]), 0) / n)
+        out[i : i + n] += lfilter([gain], np.concatenate([[1], -a]), breath[i : i + n]) * win
+    out = sosfilt(butter(2, 350, "highpass", fs=sr, output="sos"), out[: len(x)])
+    out *= np.sqrt(np.mean(x**2)) / max(1e-9, np.sqrt(np.mean(out**2)))
+    return (out + 0.18 * x).astype(np.float32)
+
+
 def main():
     lines_path, out_dir, voiced_path, kdir = args()
     from kokoro_onnx import Kokoro
@@ -159,6 +187,9 @@ def main():
         a0 = max(0.0, a - EDGE)
         b0 = min(len(audio) / sr, b + EDGE)
         clip = audio[int(a0 * sr) : int(b0 * sr)]
+        # after its words are timed: the pauses are found in the voice, not in the breath
+        if line.get("whisper"):
+            clip = whispered(clip, sr)
         for w in words:
             w["t"] = round(w["t"] - a0, 3)
             w["e"] = round(w["e"] - a0, 3)
