@@ -2,7 +2,7 @@
 
 Short films with blocky 3D characters. You write a film as a TypeScript file, watch and frame it in the browser, and render it to an MP4 with its sound.
 
-Two kinds: films (any shape, any set, typed lines, a synthesized score) and story shorts (vertical story videos with real voices, word-by-word captions, stamped words and sound gags).
+Two kinds: films (any shape, any set, typed lines, a synthesized score) and story shorts (vertical story videos with real voices, one-word captions, stamped words and sound gags).
 
 There are no asset files. The characters, sets, textures, sound effects and music are all generated in code; the shorts' voices come from Kokoro, an open text-to-speech model.
 
@@ -126,7 +126,7 @@ Open a film and you can play it, step it a frame at a time, scrub the timeline, 
 
 ## Story shorts
 
-A story short is a vertical video told like the blocky-avatar story videos on Shorts and TikTok: a narrator and voiced characters, captions a few words at a time with the spoken word lit, a speaker's name tag, big words stamped over the picture, quick cuts, sound gags and music.
+A story short is a vertical video told like the blocky-avatar story videos on Shorts and TikTok: a narrator and voiced characters, captions one word at a time with the key words bigger, a speaker's name tag, big words stamped over the picture, quick cuts, sound gags and music.
 
 ![The Homework Machine in the Studio: a classroom, the caption with its lit word, the speaker's tag, a stamped word](docs/img/story.jpg)
 
@@ -153,7 +153,7 @@ npm run short -- new my-short
 npm run short -- all my-short
 ```
 
-`setup` fetches the Kokoro-82M voice model (Apache-2.0) and its 28 English voices once, checked against their SHA-256 sums, with a Python venv to run it. `all` speaks every line (and works out when each word is heard), renders the frames at 720×1280, and mixes the voices, 52 synthesized effects and 12 music tracks under them at -14 LUFS into `out/shorts/my-short.mp4`. `npm run short -- sheet my-short` puts the finished film on one image at a frame a second, with its loudness each second:
+`setup` fetches the Kokoro-82M voice model (Apache-2.0) and its 28 English voices once, checked against their SHA-256 sums, with a Python venv to run it. `all` speaks every line (and works out when each word is heard), renders the frames at 720×1280, and mixes the voices, 52 synthesized effects and 13 music tracks under them at -14 LUFS into `out/shorts/my-short.mp4`. `npm run short -- sheet my-short` puts the finished film on one image at a frame a second, with its loudness each second:
 
 ![A finished short at a frame a second](docs/img/story-sheet.jpg)
 
@@ -211,7 +211,7 @@ npm run review -- cuts the-glade
 
 ## With a coding agent
 
-`CLAUDE.md` and the skills in `.claude/skills/` (`story-short`, `film`, `in-this-town-format` for the "In this town" story format) tell a coding agent how work goes here: write the film, run `npm test`, take stills of the middle of every shot and read them, fix what they show, render in the background, then read the finished film's sheet and its loudness before calling it done. Each tool prints the path of the image it made, so an agent can look at every step.
+`CLAUDE.md` and the skill in `.claude/skills/in-this-town` tell a coding agent how work goes here, from a town's rule to a finished "In this town" short: write the script and the film, run `npm test`, take stills of the middle of every shot and read them, fix what they show, render in the background, then read the finished film's sheet and its loudness before calling it done. Each tool prints the path of the image it made, so an agent can look at every step.
 
 ## What's in it
 
@@ -222,7 +222,7 @@ npm run review -- cuts the-glade
 - 11 sets and a set builder for 7 biomes on a ground you lay out. 40 props, from lanterns to a mothership.
 - 54 synthesized sounds, 7 ambience beds, generated music with stingers and motifs, steps on four grounds.
 - Effects: slashes, shockwaves, frost, sparks, bursts, afterimages. A color grade, grain and filters.
-- Story shorts: 78 looks, 107 acts, 17 faces, 38 sets, 40 props, 28 voices, 52 effects, 12 music tracks, word-timed captions, stamps, title and closing cards, an old-film flashback, a boss health bar.
+- Story shorts: 78 looks, 107 acts, 17 faces, 38 sets, 40 props, 28 voices, 52 effects, 13 music tracks, word-timed captions, stamps, title and closing cards, an old-film flashback, a boss health bar.
 
 ## Layout
 

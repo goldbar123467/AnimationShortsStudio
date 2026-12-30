@@ -1,6 +1,6 @@
 # Story shorts
 
-A story short is a vertical video told like the blocky-avatar story videos on Shorts and TikTok: a narrator and voiced characters, word-by-word captions with the spoken word lit, a speaker's name tag, big words stamped over the picture, quick cuts, sound gags and music. `films/homework-machine.ts` is a complete one.
+A story short is a vertical video told like the blocky-avatar story videos on Shorts and TikTok: a narrator and voiced characters, captions one word at a time with the key words bigger, a speaker's name tag, big words stamped over the picture, quick cuts, sound gags and music. `films/homework-machine.ts` is a complete one.
 
 It is a film like any other (the Studio plays it, `npm run review` checks it), with three differences: it is written on a `Director` instead of as raw tracks, its people are the shorts' own rig (faces that change, mouths that move with their words), and its sound is made apart from the frames.
 
@@ -16,13 +16,13 @@ Once per machine: downloads the Kokoro-82M voice model (Apache-2.0) and its 28 E
 npm run short -- new my-short
 ```
 
-Writes `films/my-short.ts` from a template and an empty `films/voiced/my-short.json`.
+Writes `films/private/my-short.ts`, an "In this town" short with its beats laid out, and an empty `films/private/voiced/my-short.json`. Git ignores that folder; move both up to `films/` (and the imports one level) for a short you want to commit.
 
 ```bash
 npm run short -- voice my-short
 ```
 
-Speaks every line, a WAV each, and writes when each word is heard into `films/voiced/my-short.json`. The plan reads those times, so run it again after changing any line. Before a line is voiced the director estimates it at about three words a second, so you can block a short before voicing it.
+Speaks every line, a WAV each, and writes when each word is heard into the short's `voiced/my-short.json`. The plan reads those times, so run it again after changing any line. Before a line is voiced the director estimates it at about three words a second, so you can block a short before voicing it.
 
 ```bash
 npm run short -- render my-short
@@ -89,11 +89,11 @@ The last argument to `Director` says which actor speaks for each speaker, so the
 
 ### Speakers
 
-`voice` is one of Kokoro's: `af_alloy`, `af_aoede`, `af_bella`, `af_heart`, `af_jessica`, `af_kore`, `af_nicole`, `af_nova`, `af_river`, `af_sarah`, `af_sky`, `am_adam`, `am_echo`, `am_eric`, `am_fenrir`, `am_liam`, `am_michael`, `am_onyx`, `am_puck`, `am_santa` (`lang: 'en-us'`), `bf_alice`, `bf_emma`, `bf_isabella`, `bf_lily`, `bm_daniel`, `bm_fable`, `bm_george`, `bm_lewis` (`lang: 'en-gb'`). `pitch` raises it in semitones (3 to 5 makes a child's voice from an adult one); `speed` slows or quickens it. `name` and `color` make the tag over their captions; an empty name shows none.
+`voice` is one of Kokoro's: `af_alloy`, `af_aoede`, `af_bella`, `af_heart`, `af_jessica`, `af_kore`, `af_nicole`, `af_nova`, `af_river`, `af_sarah`, `af_sky`, `am_adam`, `am_echo`, `am_eric`, `am_fenrir`, `am_liam`, `am_michael`, `am_onyx`, `am_puck`, `am_santa` (`lang: 'en-us'`), `bf_alice`, `bf_emma`, `bf_isabella`, `bf_lily`, `bm_daniel`, `bm_fable`, `bm_george`, `bm_lewis` (`lang: 'en-gb'`). `pitch` raises it in semitones (3 to 5 makes a child's voice from an adult one); `speed` slows or quickens it; `whisper: true` takes the hum out of it and leaves the breath. One voice said two ways is two speakers (a narrator, and the same narrator whispering). `name` and `color` make the tag over their captions; an empty name shows none.
 
 ### Lines
 
-`text` is the caption. `say` is what the voice reads, where the caption reads wrong aloud: `{ text: 'WHO DID THIS?', say: 'Who did this?' }`, `{ text: 'Mr. Lee', say: 'Mister Lee' }`, a name spelled for how it sounds. Captions show up to three words, at most 17 letters, breaking after punctuation.
+`text` is the caption. `say` is what the voice reads, where the caption reads wrong aloud: `{ text: 'WHO DID THIS?', say: 'Who did this?' }`, `{ text: 'Mr. Lee', say: 'Mister Lee' }`, a name spelled for how it sounds. Captions show one word at a time, as it is said; the words in `big` are half as big again, and yellow: `{ text: 'Nine thousand tacos.', big: ['tacos'] }`.
 
 ### The director
 
@@ -125,7 +125,7 @@ Time moves as you go: `d.t` is now, `say` moves it to the line's end, `at(t)` an
 | `grade(kind, at, fade)` | The picture's color from `at`, crossfading: `warm`, `cool`, `night`, `dream`, `gloom` (grey and low), `hot`, `gold`, or `none`. |
 | `vignette(v)` | How dark the corners are (0.3 unless set; 0 for none). |
 | `sfx(name, at, vol)` | A sound: `rimshot`, `siren`, `cough`, `snore`, `scream`, `glitch`, `rumble`, `fire`, `zip`, `creak`, `choir`, `engine`, `magic`, `plane`, `rocket`, `skate`, `fwump`, `thunder`, `bell`, `typing`, `page`, `scribble`, `crickets`, `clack`, `gasp`, `heartbeat`, `roar`, `lightsOff`, `hit`, `victory`, `sting`, `dribble`, `buzzer`, `slam`, `cheer`, `boom`, `whoosh`, `boing`, `trombone`, `pop`, `step`, `stomp`, `thud`, `click`, `door`, `knock`, `slide`, `crash`, `bonk`, `chime`, `drumroll`, `scratch`, `swish`, `smack`, `toll` (a tower bell), `fizzle` (a spell that fizzles), and the marks' own (`ding`, `huh`, `vein`, `drip`, `twinkle`, `aww`, `bulb`, `tweet`, `gloom`). |
-| `music(track, at, vol)` | Music from here until the next cue: `bouncy`, `hype`, `tense`, `suspense`, `sad`, `warm`, `march`, `epic`, `grind`, `boss`, `holy`, `oldtime`, or `none`. |
+| `music(track, at, vol)` | Music from here until the next cue: `quirky` (a deadpan storyteller's lo-fi loop), `bouncy`, `hype`, `tense`, `suspense`, `sad`, `warm`, `march`, `epic`, `grind`, `boss`, `holy`, `oldtime`, or `none`. |
 | `title(text, at, dur)` | The opening title (lines split by `\n`): its letters slam in one by one with a rush and a hit. |
 | `card(at, title, sub, foot, { ladder })` | The closing card; `foot` is a button's words, `ladder` a pawn climbing eight ranks. |
 | `tag(text)` | A small tag over the top all through (a channel's name). |
