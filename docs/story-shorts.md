@@ -93,7 +93,7 @@ The last argument to `Director` says which actor speaks for each speaker, so the
 
 ### Lines
 
-`text` is the caption. `say` is what the voice reads, where the caption reads wrong aloud: `{ text: 'WHO DID THIS?', say: 'Who did this?' }`, `{ text: 'Mr. Lee', say: 'Mister Lee' }`, a name spelled for how it sounds. Captions show one word at a time, as it is said; the words in `big` are half as big again, and yellow: `{ text: 'Nine thousand tacos.', big: ['tacos'] }`.
+`text` is the caption. `say` is what the voice reads, where the caption reads wrong aloud: `{ text: 'WHO DID THIS?', say: 'Who did this?' }`, `{ text: 'Mr. Lee', say: 'Mister Lee' }`, a name spelled for how it sounds. Captions show one word at a time, as it is said, without its comma or full stop; the words in `big` are half as big again, and yellow: `{ text: 'Nine thousand tacos.', big: ['tacos'] }`.
 
 ### The director
 
@@ -104,9 +104,10 @@ Time moves as you go: `d.t` is now, `say` moves it to the line's end, `at(t)` an
 | `say(id, { at, gap, keep, caption, also })` | A line: its voice, captions and the speaker's mouth. Returns `{ at, end, words, word(w, n) }`; `word('cringe')` is when that word is heard, for cutting and stamping on it. `keep` leaves time where it was (a chorus); `caption: false` voices it without captions; `also` moves more mouths. |
 | `actor(id, look, x, z, face, { scale, from, until, y })` | Someone or something on the set: a look by name, a `Look` of your own, or `'prop:<name>'`. |
 | `place`, `face`, `walk`, `hop`, `arc`, `glide`, `fly` | Moving them: at once, turning, walking, hopping, flying a curve, gliding, flying off struck. |
-| `act(id, act, at)` | A pose or motion: one of the 107 acts below. One blends into the next. |
+| `act(id, act, at)` | A pose or motion: one of the 112 acts below. One blends into the next. |
 | `mood(id, face, at)` | Their face: `happy`, `sad`, `shock`, `smug`, `angry`, `determined`, `confused`, `laugh`, `deadpan`, `wow`, `worried`, `proud`, `sleepy`, `sweat`, `snore`, `stare`, `jaw`, `evil` (glowing violet eyes, a crooked grin). |
 | `hat(id, hat, at)` | Change hats (one of their look's `spare`): a crown, a promotion. |
+| `bib(id, on, at)` | Their cape swung round to the front, where it hangs like a bib, or back behind them. |
 | `useSet(name)` | The set the next shots are on. |
 | `shot(name, keys, shake, { move })` | A shot from its first key's time. The name's first word is its id. A camera that stands still is given a move: a slow `push` in (the default), a `pull` out to the framing, a `drift` sideways, or `hold`; with a faint handheld sway. |
 | `camera({ push, max, sway })` | How still shots move: the share of the distance pushed a second, the most in all, the sway's size (0 for none). |
@@ -120,12 +121,13 @@ Time moves as you go: `d.t` is now, `say` moves it to the line's end, `at(t)` an
 | `mark(id, kind, at, dur, { side, sound })` | A reaction mark by someone's head, with its sound: `exclaim` (!), `question` (?), `anger` (a vein), `sweat` (a drop), `sparkle`, `hearts`, `zzz`, `idea` (a bulb), `dizzy` (stars round the head), `gloom` (lines down the face), `notes`. It stays readable on someone far off. `sigil` is a symbol of the short's own (`draw` paints it on a square canvas), glowing past a hand (`on: 'handR'`) or over the head: a side's mark, a spell's rune, or a name (`nameTag('Mayor')` from `marks.ts`). |
 | `hold(id, prop, from, until, { hand, at, rot, scale })` | A prop in someone's hand (a staff, a phone, a trophy), placed from the hand's middle in the arm's own space. |
 | `chapter(at, dur, num, name, color)` | A chapter's card: a small spaced line over the chapter's name, the picture dimmed behind. For a short long enough to have acts. |
-| `impact(at, { dur, color, shake, sound })` | A hit: a white flash, focus lines in from the edges, the camera jolted, a smack. |
+| `impact(at, { dur, color, shake, sound, lines })` | A hit: a white flash, focus lines in from the edges, the camera jolted, a smack. `lines: false` keeps the flash and the jolt and leaves the picture clear. |
+| `captionSize(word, key)` | The captions' letters, a share of the frame's width: 0.115 for a word and 0.175 for a key word unless set. |
 | `speed(from, until, color)` | Speed lines streaming in from the edges: a rush, a chant, a big moment. |
 | `grade(kind, at, fade)` | The picture's color from `at`, crossfading: `warm`, `cool`, `night`, `dream`, `gloom` (grey and low), `hot`, `gold`, or `none`. |
 | `vignette(v)` | How dark the corners are (0.3 unless set; 0 for none). |
-| `sfx(name, at, vol)` | A sound: `rimshot`, `siren`, `cough`, `snore`, `scream`, `glitch`, `rumble`, `fire`, `zip`, `creak`, `choir`, `engine`, `magic`, `plane`, `rocket`, `skate`, `fwump`, `thunder`, `bell`, `typing`, `page`, `scribble`, `crickets`, `clack`, `gasp`, `heartbeat`, `roar`, `lightsOff`, `hit`, `victory`, `sting`, `dribble`, `buzzer`, `slam`, `cheer`, `boom`, `whoosh`, `boing`, `trombone`, `pop`, `step`, `stomp`, `thud`, `click`, `door`, `knock`, `slide`, `crash`, `bonk`, `chime`, `drumroll`, `scratch`, `swish`, `smack`, `toll` (a tower bell), `fizzle` (a spell that fizzles), and the marks' own (`ding`, `huh`, `vein`, `drip`, `twinkle`, `aww`, `bulb`, `tweet`, `gloom`). |
-| `music(track, at, vol)` | Music from here until the next cue: `quirky` (a deadpan storyteller's lo-fi loop), `bouncy`, `hype`, `tense`, `suspense`, `sad`, `warm`, `march`, `epic`, `grind`, `boss`, `holy`, `oldtime`, or `none`; or a music file of your own, by its path from the repository's root (`'films/private/music/song.mp3'`), brought to the same loudness. |
+| `sfx(name, at, vol)` | A sound: `rimshot`, `siren`, `cough`, `snore`, `scream`, `glitch`, `rumble`, `fire`, `zip`, `creak`, `choir`, `engine`, `magic`, `plane`, `rocket`, `skate`, `fwump`, `thunder`, `bell`, `typing`, `page`, `scribble`, `crickets`, `clack`, `gasp`, `heartbeat`, `roar`, `lightsOff`, `hit`, `victory`, `sting`, `dribble`, `buzzer`, `slam`, `cheer`, `boom`, `whoosh`, `boing`, `trombone`, `pop`, `step`, `stomp`, `thud`, `click`, `door`, `knock`, `slide`, `crash`, `bonk`, `chime`, `drumroll`, `scratch`, `swish`, `smack`, `toll` (a tower bell), `fizzle` (a spell that fizzles), `yell` (someone shouting, no words), `mute` (the sound switched off), `shrink` (something huge made small), `squeak` (a tiny foot), `snip` (scissors), and the marks' own (`ding`, `huh`, `vein`, `drip`, `twinkle`, `aww`, `bulb`, `tweet`, `gloom`). |
+| `music(track, at, vol)` | Music from here until the next cue: `town`, `townDark`, `townHome` (the "In this town" score: one music-box tune, plain, at night, and come right), `quirky` (a deadpan storyteller's lo-fi loop), `bouncy`, `hype`, `tense`, `suspense`, `sad`, `warm`, `march`, `epic`, `grind`, `boss`, `holy`, `oldtime`, or `none`; or a music file of your own, by its path from the repository's root (`'films/private/music/song.mp3'`), brought to the same loudness. |
 | `title(text, at, dur)` | The opening title (lines split by `\n`): its letters slam in one by one with a rush and a hit. |
 | `card(at, title, sub, foot, { ladder })` | The closing card; `foot` is a button's words, `ladder` a pawn climbing eight ranks. |
 | `tag(text)` | A small tag over the top all through (a channel's name). |
@@ -138,7 +140,7 @@ Time moves as you go: `d.t` is now, `say` moves it to the line's end, `at(t)` an
 
 ### Acts
 
-`idle`, `talk`, `talk2`, `point`, `pointLaugh`, `laugh`, `sad`, `shock`, `gasp`, `shrug`, `confused`, `lookAround`, `hop`, `land`, `spin`, `celebrate`, `wave`, `determined`, `deadpan`, `royal`, `stern`, `lean`, `slide`, `tumble`, `legsUp`, `zoom`, `lookUp`, `stomp`, `welcome`, `flex`, `dribble`, `crossover`, `crossback`, `hold`, `dunk`, `fall`, `sit`, `sitThink`, `sitTalk`, `slam`, `sitShock`, `crutch`, `crutchSad`, `crutchCheer`, `scribble`, `sleepWrite`, `paperUp`, `sitStill`, `sitSweat`, `sitClap`, `clap`, `roar`, `liftHead`, `holdHead`, `sixSeven`, `freeze`, `read`, `type`, `nod`, `sitSix`, `sitLook`, `shrink`, `write`, `mog`, `clown`, `sitLaugh`, `mew`, `owl`, `hussStand`, `sing`, `descend`, `crown`, `gaming`, `lie`, `restless`, `rideUp`, `lift`, `eat`, `hang`, `chute`, `ride`, `skate`, `sitNod`, `spinBall`, `sprint`, `sprintFire`, `wallRun`, `pushup`, `flip`, `kneeSlide`, `tie`, `stuck`, `cling`, `emote`, `stare`, `faceplant`, `tpose`, `pretty`, `sitCough`, `sitPoint`, `crossed`, `sitChill`, `rip`, `sitRaise`, `bow`, `mop`, `dive`.
+`idle`, `talk`, `talk2`, `point`, `pointLaugh`, `laugh`, `sad`, `shock`, `gasp`, `shrug`, `confused`, `lookAround`, `hop`, `land`, `spin`, `celebrate`, `wave`, `determined`, `deadpan`, `royal`, `stern`, `lean`, `slide`, `tumble`, `legsUp`, `zoom`, `lookUp`, `stomp`, `welcome`, `flex`, `dribble`, `crossover`, `crossback`, `hold`, `dunk`, `fall`, `sit`, `sitThink`, `sitTalk`, `slam`, `sitShock`, `crutch`, `crutchSad`, `crutchCheer`, `scribble`, `sleepWrite`, `paperUp`, `sitStill`, `sitSweat`, `sitClap`, `clap`, `roar`, `liftHead`, `holdHead`, `sixSeven`, `freeze`, `read`, `type`, `nod`, `sitSix`, `sitLook`, `shrink`, `write`, `mog`, `clown`, `sitLaugh`, `mew`, `owl`, `hussStand`, `sing`, `descend`, `crown`, `gaming`, `lie`, `restless`, `rideUp`, `lift`, `eat`, `hang`, `chute`, `ride`, `skate`, `sitNod`, `spinBall`, `sprint`, `sprintFire`, `wallRun`, `pushup`, `flip`, `kneeSlide`, `tie`, `stuck`, `cling`, `emote`, `stare`, `faceplant`, `tpose`, `pretty`, `sitCough`, `sitPoint`, `crossed`, `sitChill`, `rip`, `sitRaise`, `bow`, `mop`, `tow` (hauling on a rope over the shoulder), `photo` (a phone held up in the left hand), `pinch` (two hands making something smaller), `thin` (hiding behind a post), `reach` (both arms up for something too high), `dive`.
 
 `sit…` acts are seated: put the actor at a desk's chair.
 
@@ -156,7 +158,7 @@ const JAMIE: Look = { skin: '#c88f68', torso: '#3a9d6a', trim: '#ffffff', legs: 
 
 ### Sets
 
-`useSet(name)`: `town` (Chess Town, a giant board), `classroom`, `clubroom`, `arena`, `firstGrade`, `lab`, `playground`, `english`, `math`, `science`, `algebra`, `social`, `checkpoint`, `sel`, `studyHall`, `homeroom`, `reading`, `ixlMath`, `ixlEla`, `gym`, `cafeteria`, `hallway`, `home`, `street`, `winter`, `beach`, `park`, `amusement`, `bedroom`, `court`, `party`, `partyBright`, `city`, `cityNight`, `nap`, `gameIsland`, `basement`, `ufoInside`.
+`useSet(name)`: `town` (Chess Town, a giant board), `classroom`, `clubroom`, `arena`, `firstGrade`, `lab`, `playground`, `english`, `math`, `science`, `algebra`, `social`, `checkpoint`, `sel`, `studyHall`, `homeroom`, `reading`, `ixlMath`, `ixlEla`, `gym`, `cafeteria`, `hallway`, `home`, `street`, `winter`, `beach`, `park`, `amusement`, `bedroom`, `court`, `party`, `partyBright`, `city`, `cityDusk`, `cityNight`, `nap`, `gameIsland`, `basement`, `ufoInside`.
 
 Each stands at its own place (`src/shorts/sets/schoolPlaces.ts`: `CLASS`, `GYM`, `CITY`...); put people relative to it. A classroom's whiteboard can say anything:
 

@@ -146,6 +146,8 @@ export interface ShortPlan {
   impacts?: Impact[];
   speeds?: Speed[];
   vignette?: number;
+  /** The captions' letters, a share of the frame's width (`Director.captionSize`). */
+  captionSize?: { word: number; key: number };
 }
 
 /** A transition drawn over the picture (under the words), centered on a cut at `at`, `dur` long in all. */
@@ -220,6 +222,8 @@ export interface Impact {
   at: number;
   dur: number;
   color: string;
+  /** No focus lines: the flash and the jolt alone, where the picture has to be seen. */
+  lines?: false;
 }
 
 /** Anime speed lines streaming in from the edges (`Director.speed`). */
@@ -326,6 +330,7 @@ export class Director {
   private readonly impacts: Impact[] = [];
   private readonly speeds: Speed[] = [];
   private vignette_ = 0.3;
+  private captionSize_?: ShortPlan['captionSize'];
   private camera_ = { push: 0.025, max: 0.08, sway: 1 };
   private readonly cues: Record<string, Key<number>[]> = {};
   private title_?: ShortPlan['opening'];
@@ -538,6 +543,17 @@ export class Director {
     return this;
   }
 
+  /** The captions' letters, a share of the frame's width: a word (0.115 unless set) and a key word (0.175). */
+  captionSize(word: number, key: number): this {
+    this.captionSize_ = { word, key };
+    return this;
+  }
+
+  /** Their cape swung round to the front (`on`), where it hangs like a bib, or back behind them. */
+  bib(id: string, on: boolean, at = this.t): this {
+    return this.cue(`bib:${id}`, on ? 1 : 0, at);
+  }
+
   // ---- the camera
 
   /**
@@ -594,10 +610,10 @@ export class Director {
 
   /**
    * A hit at `at`: a white flash, focus lines in from the edges for `dur` s, the camera jolted by `shake`, and a
-   * smack (or `sound`, or none with `null`).
+   * smack (or `sound`, or none with `null`). `lines: false` leaves the focus lines out, so the picture shows.
    */
-  impact(at: number, o: { dur?: number; color?: string; shake?: number; sound?: string | null; vol?: number } = {}): this {
-    this.impacts.push({ at, dur: o.dur ?? 0.4, color: o.color ?? '#ffffff' });
+  impact(at: number, o: { dur?: number; color?: string; shake?: number; sound?: string | null; vol?: number; lines?: boolean } = {}): this {
+    this.impacts.push({ at, dur: o.dur ?? 0.4, color: o.color ?? '#ffffff', ...(o.lines === false ? { lines: false as const } : {}) });
     if (o.shake !== 0) this.fx.push({ at, kind: 'jolt', r: o.shake ?? 0.6 });
     if (o.sound !== null) this.sfx(o.sound ?? 'smack', at, o.vol ?? 0.6);
     return this;
@@ -935,6 +951,7 @@ export class Director {
       impacts: byAt(this.impacts),
       speeds: this.speeds.sort((a, b) => a.from - b.from),
       vignette: this.vignette_,
+      captionSize: this.captionSize_,
       tag: this.tag_,
     };
   }

@@ -12,6 +12,8 @@ const NAVY = '#0b1430';
 const ORANGE = '#ff6c0e';
 /** The captions' baseline, a share of the frame's height: under a face, over the apps' own buttons. */
 const CAPTION_Y = 0.72;
+/** A caption's letters, a share of the frame's width: a word, and a key word. */
+const CAPTION_SIZE = { word: 0.115, key: 0.175 };
 
 const clamp = (k: number) => Math.max(0, Math.min(1, k));
 /** A pop: overshoots a little and settles, over `d` s. */
@@ -71,9 +73,10 @@ function captionAt(caps: Caption[], t: number): Caption | null {
 }
 
 /** One word in the middle of the frame, popping in as it is said; a key word half as big again, and lit. */
-function drawCaption(g: CanvasRenderingContext2D, c: Caption, w: number, h: number, t: number) {
-  const text = c.word.toUpperCase();
-  const want = Math.round(w * (c.big ? 0.175 : 0.115));
+function drawCaption(g: CanvasRenderingContext2D, c: Caption, w: number, h: number, t: number, size0: { word: number; key: number } = CAPTION_SIZE) {
+  // a word alone on the screen needs no comma or full stop; a question or a shout keeps its mark
+  const text = c.word.toUpperCase().replace(/[.,;:]+$/, '');
+  const want = Math.round(w * (c.big ? size0.key : size0.word));
   g.font = `900 ${want}px ${FONT}`;
   // a long word shrinks to fit 88% of the frame's width
   const size = Math.min(want, Math.floor((want * w * 0.88) / g.measureText(text).width));
@@ -498,6 +501,7 @@ function drawImpact(g: CanvasRenderingContext2D, plan: ShortPlan, w: number, h: 
       g.fillRect(0, 0, w, h);
       g.restore();
     }
+    if (im.lines === false) continue;
     // black focus lines with white between, closing in, then thinning out
     const k = u / im.dur;
     const a = Math.min(1, (1 - k) / 0.4);
@@ -564,7 +568,7 @@ export function drawShort(plan: ShortPlan, g: CanvasRenderingContext2D, w: numbe
   const carded = plan.card && t >= plan.card.at;
   if (!carded) {
     const c = captionAt(plan.captions, t);
-    if (c) drawCaption(g, c, w, h, t);
+    if (c) drawCaption(g, c, w, h, t, plan.captionSize);
   }
   // the card says what its narration says: no captions over it
   drawCard(g, plan, w, h, t);

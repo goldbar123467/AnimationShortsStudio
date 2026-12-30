@@ -153,7 +153,7 @@ npm run short -- new my-short
 npm run short -- all my-short
 ```
 
-`setup` fetches the Kokoro-82M voice model (Apache-2.0) and its 28 English voices once, checked against their SHA-256 sums, with a Python venv to run it. `all` speaks every line (and works out when each word is heard), renders the frames at 720×1280, and mixes the voices, 52 synthesized effects and 13 music tracks under them at -14 LUFS into `out/shorts/my-short.mp4`. `npm run short -- sheet my-short` puts the finished film on one image at a frame a second, with its loudness each second:
+`setup` fetches the Kokoro-82M voice model (Apache-2.0) and its 28 English voices once, checked against their SHA-256 sums, with a Python venv to run it. `all` speaks every line (and works out when each word is heard), renders the frames at 720×1280, and mixes the voices, 57 synthesized effects and 16 music tracks under them at -14 LUFS into `out/shorts/my-short.mp4`. `npm run short -- sheet my-short` puts the finished film on one image at a frame a second, with its loudness each second:
 
 ![A finished short at a frame a second](docs/img/story-sheet.jpg)
 
@@ -222,7 +222,7 @@ npm run review -- cuts the-glade
 - 11 sets and a set builder for 7 biomes on a ground you lay out. 40 props, from lanterns to a mothership.
 - 54 synthesized sounds, 7 ambience beds, generated music with stingers and motifs, steps on four grounds.
 - Effects: slashes, shockwaves, frost, sparks, bursts, afterimages. A color grade, grain and filters.
-- Story shorts: 81 looks, 107 acts, 17 faces, 38 sets, 40 props, 28 voices, 52 effects, 13 music tracks, word-timed captions, stamps, title and closing cards, an old-film flashback, a boss health bar.
+- Story shorts: 81 looks, 107 acts, 17 faces, 38 sets, 40 props, 28 voices, 57 effects, 16 music tracks, word-timed captions, stamps, title and closing cards, an old-film flashback, a boss health bar.
 
 ## Layout
 

@@ -10,7 +10,7 @@ import type { CutSet } from '../engine/set';
 import { camAt, placeAt, shotAt } from '../engine/script';
 import { drawShort } from './captions';
 import { makeMark, poseMark } from './marks';
-import { keyAt, keySince, type Hold, type Mark, type ShortLine, type ShortPlan, type SoundCue, type Speaker, type Voiced } from './director';
+import { keyAt, keySince, levelAt, type Hold, type Mark, type ShortLine, type ShortPlan, type SoundCue, type Speaker, type Voiced } from './director';
 import { makeProp } from './props';
 import { ARMS_HELD, HAND_Y, actPose, ballAt, blend, makeChar, walkOver, type Face, type HatKind, type Rig } from './rig';
 import { arenaSet, classroomSet, clubroomSet, playgroundSet } from './sets/school';
@@ -63,6 +63,7 @@ export const SHORT_SETS: Record<string, SetMaker> = {
   partyBright: (q) => partySet(q, true),
   city: (q) => citySet(q),
   cityNight: (q) => citySet(q, true),
+  cityDusk: (q) => citySet(q, 'dusk'),
   nap: (q) => napSet(q),
   gameIsland: (q) => gameIslandSet(q),
   basement: (q, plan) => basementSet(q, plan.cues),
@@ -107,7 +108,7 @@ export const SET_AIR: Record<string, AirKind> = {
   english: 'class', math: 'class', science: 'class', algebra: 'class', social: 'class', checkpoint: 'class', sel: 'class',
   studyHall: 'class', homeroom: 'class', reading: 'class', ixlMath: 'class', ixlEla: 'class', gym: 'crowd', cafeteria: 'crowd',
   hallway: 'hall', home: 'room', street: 'outdoor', winter: 'outdoor', beach: 'sea', park: 'outdoor', amusement: 'crowd',
-  bedroom: 'night', court: 'crowd', party: 'crowd', partyBright: 'crowd', city: 'city', cityNight: 'night', nap: 'room',
+  bedroom: 'night', court: 'crowd', party: 'crowd', partyBright: 'crowd', city: 'city', cityNight: 'night', cityDusk: 'city', nap: 'room',
   gameIsland: 'outdoor', basement: 'cave', ufoInside: 'hum',
 };
 
@@ -306,8 +307,10 @@ function animatePeople(plan: ShortPlan, t: number, dt: number, prop: (id: string
     if (!rig) continue;
     const p = placeAt(def.path, t);
     const prev = last.get(def.id) ?? p;
-    const moved = Math.hypot(p.x - prev.x, p.z - prev.z);
+    const gone = Math.hypot(p.x - prev.x, p.z - prev.z);
     last.set(def.id, { x: p.x, z: p.z });
+    // cut to a new place is not a stride: the frame after it would catch them mid-step
+    const moved = dt > 0 && gone / dt < 14 ? gone : 0;
     const speed = dt > 0 ? moved / dt : 0;
     const scale = def.scale ?? 1;
     rig.phase += (moved / (1.3 * scale)) * Math.PI;
@@ -328,6 +331,7 @@ function animatePeople(plan: ShortPlan, t: number, dt: number, prop: (id: string
     rig.apply(walkOver(pose, rig.phase, walking, !ARMS_HELD.has(act)));
     rig.setBall(ballAt(act, a?.since ?? t), t);
     rig.setGear(act, t);
+    rig.setBib(levelAt(plan.cues[`bib:${def.id}`], t, 0.28));
     // the mouth flaps through each word it says; a blink every few seconds
     const words = plan.talk[def.id];
     let open = false;

@@ -61,8 +61,10 @@ const ROW: [number, number, string, string, boolean][] = [
   [34.5, 3.4, '#f3e0b0', '#7a3b2a', false],
 ];
 
-/** The town by day, or at night (`night`): a dark sky, lit windows, the lampposts glowing. */
-export function citySet(quality: 'low' | 'high', night = false): CutSet {
+/** The town by day, at night (`true`: a dark sky, lit windows, the lampposts glowing), or at dusk: the windows lit under a pink and violet sky. */
+export function citySet(quality: 'low' | 'high', when: boolean | 'dusk' = false): CutSet {
+  const dusk = when === 'dusk';
+  const night = when !== false;
   const group = new THREE.Group();
   group.position.set(CITY.x, 0, CITY.z);
   const b = new Boxes();
@@ -127,11 +129,22 @@ export function citySet(quality: 'low' | 'high', night = false): CutSet {
   const name = sign(3.6, 0.7, '#f3efe4', '#6b2d24', 'TALLEST BUILDING');
   name.position.set(T.x, T.h - 0.5, F + 0.04);
   group.add(name);
-  const grass = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshLambertMaterial({ color: night ? '#35633a' : '#78c25a' }));
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshLambertMaterial({ color: dusk ? '#56813f' : night ? '#35633a' : '#78c25a' }));
   grass.rotation.x = -Math.PI / 2;
   grass.position.y = -0.005;
   grass.receiveShadow = true;
   group.add(grass);
+  if (dusk) {
+    group.add(gradientSky('#3b2f78', '#a8528c', '#ffb27a', 220));
+    // the last of the sun, low and gold from across the street: it lights the faces turned to the camera
+    setLights(group, { sky: '#d9b8e8', ground: '#7a5a50', fill: 1.0, sun: '#ffc98a', sunI: 1.9, sunAt: [9, 9, 20], shadows: false });
+    for (const x of LAMPS.x) {
+      const lamp = new THREE.PointLight('#ffcf80', 5, 7, 1.6);
+      lamp.position.set(x, LAMPS.h - 0.3, LAMPS.z + 0.5);
+      group.add(lamp);
+    }
+    return { group, fog: { color: '#d98a8a', near: 45, far: 200 }, background: '#a8528c', heightAt: () => 0, update() {}, dispose: () => disposeSet(group) };
+  }
   if (night) {
     group.add(gradientSky('#060a1e', '#141c44', '#2a2a5a', 220));
     // the key light comes low and warm from across the street, like lamps there: it lights the faces turned to the camera

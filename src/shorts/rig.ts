@@ -362,6 +362,14 @@ export const ACTS: Record<string, ActFn> = {
   bow: (u) => ({ lean: 0.55 * ease(u / 0.35), armL: [0.2, 0, 0.1], armR: [-0.9 * ease(u / 0.35), 0.4, -0.5], head: [0.25, 0, 0] }),
   // mopping: both hands on the handle low in front, the body (and the mop, `setGear`) swinging side to side
   mop: (_u, t) => ({ turn: 0.45 * s(t * 4), lean: 0.15, armL: [-0.75, 0, 0.12], armR: [-0.55, 0, -0.12], head: [0.25, 0, 0] }),
+  // towing something huge on a rope over the shoulder: leaning into it, both hands on the rope by the ear
+  tow: (_u, t) => ({ lean: 0.34 + 0.04 * s(t * 7), armR: [-2.35, 0.35, 0.12], armL: [-1.75, -0.75, -0.1], head: [-0.24, 0, 0.03 * s(t * 7)] }),
+  // a phone held up in the left hand to take a picture; two hands pinching something smaller; standing as thin as they
+  // can behind a post; both arms up for something too high to reach
+  photo: () => ({ armL: [-1.95, -0.25, 0.3], armR: [0, 0, -0.08], head: [0, 0.06, 0.1] }),
+  pinch: (u) => ({ armL: [-1.35, -0.55 + 0.4 * ease(1 - u / 0.5), 0.15], armR: [-1.35, 0.55 - 0.4 * ease(1 - u / 0.5), -0.15], lean: 0.05, head: [0.04, 0, 0] }),
+  thin: (_u, t) => ({ armL: [0, 0, -0.08], armR: [0, 0, 0.08], head: [0, 0, 0.012 * s(t * 34)], y: 0.02, sq: 1.05 }),
+  reach: (_u, t) => ({ armL: [-2.5 + 0.12 * s(t * 8), 0, 0.3], armR: [-2.5 - 0.12 * s(t * 8), 0, -0.3], head: [-0.3, 0, 0], y: 0.05 * Math.abs(s(t * 6)) }),
   dive: (u) => ({ lean: 2.6 * ease(u / 0.3), armL: [-2.9, 0, 0.15], armR: [-2.9, 0, -0.15], legL: 0.2, legR: 0.2 }),
 };
 
@@ -390,7 +398,7 @@ export function walkOver(p: Pose, phase: number, k: number, armsFree: boolean): 
 }
 
 /** Acts whose arms keep their pose through a walk. */
-export const ARMS_HELD = new Set(['sitChill', 'rip', 'sitRaise', 'pretty', 'sitCough', 'sitPoint', 'crossed', 'bow', 'mop', 'tpose', 'sprint', 'sprintFire', 'wallRun', 'pushup', 'flip', 'kneeSlide', 'tie', 'stuck', 'cling', 'emote', 'stare', 'faceplant', 'dive', 'sixSeven', 'freeze', 'mog', 'write', 'chute', 'ride', 'skate', 'hang', 'clown', 'mew', 'owl', 'hussStand', 'sing', 'descend', 'crown', 'rideUp', 'lift', 'eat', 'clap', 'roar', 'liftHead', 'holdHead', 'point', 'pointLaugh', 'laugh', 'zoom', 'slide', 'celebrate', 'wave', 'confused', 'gasp', 'flex', 'tumble', 'hop', 'shock', 'royal', 'dribble', 'crossover', 'crossback', 'hold', 'dunk', 'crutch', 'crutchCheer']);
+export const ARMS_HELD = new Set(['sitChill', 'rip', 'sitRaise', 'pretty', 'sitCough', 'sitPoint', 'crossed', 'bow', 'mop', 'tow', 'photo', 'pinch', 'reach', 'tpose', 'sprint', 'sprintFire', 'wallRun', 'pushup', 'flip', 'kneeSlide', 'tie', 'stuck', 'cling', 'emote', 'stare', 'faceplant', 'dive', 'sixSeven', 'freeze', 'mog', 'write', 'chute', 'ride', 'skate', 'hang', 'clown', 'mew', 'owl', 'hussStand', 'sing', 'descend', 'crown', 'rideUp', 'lift', 'eat', 'clap', 'roar', 'liftHead', 'holdHead', 'point', 'pointLaugh', 'laugh', 'zoom', 'slide', 'celebrate', 'wave', 'confused', 'gasp', 'flex', 'tumble', 'hop', 'shock', 'royal', 'dribble', 'crossover', 'crossback', 'hold', 'dunk', 'crutch', 'crutchCheer']);
 
 /** A bounce's length in a dribble, and a crossover's, s; how far a seat lowers the body, m. */
 export const DRIBBLE = 0.5;
@@ -966,6 +974,8 @@ export class Rig {
   private readonly gear = new Map<GearKind, THREE.Group>();
   private flame: THREE.Object3D | null = null;
   private cape: THREE.Group | null = null;
+  /** The cape's turn about the body: behind, or swung round to the front (`setBib`). */
+  private readonly capeTurn = new THREE.Group();
 
   constructor(readonly look: Look) {
     const mats = new Map<string, THREE.Material>();
@@ -1049,7 +1059,8 @@ export class Rig {
       this.cape.add(cape);
       const collar = box(TORSO.w + 0.06, 0.1, TORSO.d + 0.1, look.cape, mats);
       collar.position.set(0, SHOULDER_Y + 0.03, 0);
-      this.body.add(this.cape, collar);
+      this.capeTurn.add(this.cape);
+      this.body.add(this.capeTurn, collar);
     }
     // arms, hanging from the shoulders
     for (const [arm, x] of [
@@ -1147,6 +1158,12 @@ export class Rig {
     // the mop swings with the body (the `mop` act's turn)
     const mop = this.gear.get('mop');
     if (mop && on === 'mop') mop.rotation.y = 0.45 * s(t * 4);
+  }
+
+  /** The cape swung round to the front, 0 behind to 1 in front: there it hangs short under the chin, a bib. */
+  setBib(k: number): void {
+    this.capeTurn.rotation.y = Math.PI * k;
+    this.cape?.scale.set(1 - 0.4 * k, 1 - 0.52 * k, 1);
   }
 
   setHat(kind: HatKind): void {

@@ -143,7 +143,7 @@ function plan(v: Voiced) {
   const others = ['mom', 'neighbor'];
   const wide = (t: number) => ({ t, p: P(2, 2.2, 11), l: P(2, 1.1, 0), fov: 50 });
 
-  d.music('quirky', 0, 1.5);
+  d.music('town', 0, 1.2);
   const rule = d.say('N01', { at: 0.05 });
   d.mood('me', 'deadpan', 0);
   for (const id of others) d.act(id, 'wave', rule.word('waves')).mood(id, 'happy', 0);
@@ -154,7 +154,7 @@ function plan(v: Voiced) {
   d.shot('A2 except me', [d.on('me', curse.at, { dist: 2, sy: 0.28, fov: 44, crop: true })]);
 
   const night = d.say('N10', { gap: 0.5 });
-  d.music('suspense', night.at, 2.2);
+  d.music('townDark', night.at, 1.4);
   d.sfx('heartbeat', night.at, 0.8);
   for (const id of others) d.act(id, 'freeze', night.at).mood(id, 'shock', night.word('back'));
   d.shot('B1 one night', [d.on('mom', night.at, { dist: 2.1, side: 0.15, sy: 0.24, fov: 46, crop: true })]);

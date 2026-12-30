@@ -469,7 +469,73 @@ def holy():
     return out
 
 
-TRACKS = {"quirky": (quirky, 1.0), "oldtime": (oldtime, 0.9), "holy": (holy, 1.0), "grind": (grind, 0.85), "suspense": (suspense, 1.0), "boss": (boss, 0.85), "bouncy": (bouncy, 0.85), "sad": (sad, 0.9), "warm": (warm, 0.9), "march": (march, 0.85), "tense": (tense, 0.9), "epic": (epic, 0.85), "hype": (hype, 0.85)}
+# ---- the "In this town" score: one tune in three moods. The trend's own sound is a slow, even, music-box arpeggio: 84 beats
+# a minute in straight eighths, one soft plucked voice around E4 to B5, tuned a little flat like a tired tape, with no
+# drums and hardly any bass, never louder than a bed. This tune is ours.
+
+TOWN_BPM = 84
+# eight bars: Em7, Em7, C, D7, Em7, G, C, B7, a bar a row in eighths (0 a rest)
+TOWN = [
+    [71, 76, 79, 74, 76, 71, 0, 74], [71, 76, 79, 83, 81, 79, 0, 76],
+    [72, 76, 79, 71, 76, 72, 0, 79], [69, 72, 78, 76, 74, 0, 72, 69],
+    [71, 76, 79, 74, 76, 79, 0, 83], [86, 83, 79, 0, 81, 79, 74, 0],
+    [84, 79, 76, 0, 83, 79, 76, 72], [75, 78, 81, 0, 78, 75, 71, 0],
+]
+TOWN_ROOTS = [52, 50, 48, 45, 52, 43, 48, 47]
+
+
+def tape(f, dur, flat=0.45, soft=0.035, ring=0.27, bright=0.22):
+    """A soft pluck off an old tape: nearly a sine, slow to speak, a little flat, its pitch never quite steady."""
+    t = t_of(max(dur, ring * 3.4))
+    f = f * 2 ** (-flat / 12) * (1 + 0.0028 * np.sin(2 * np.pi * 0.8 * t + f))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    x = np.sin(ph) + bright * np.sin(2 * ph) + 0.35 * bright * np.sin(3 * ph) + 0.12 * bright * np.sin(5 * ph)
+    return x * np.clip(t / soft, 0, 1) ** 0.7 * np.exp(-t / ring) * env(len(t), 0.002, 0.08)
+
+
+def echoed(x, beat, gain=0.2):
+    """The same again three eighths later, quieter; round the loop's end back to its start."""
+    return x + np.roll(lp(x, 1800), int(1.5 * beat * SR)) * gain
+
+
+def town():
+    """The storyteller's tune, plain."""
+    notes = [n for b, bar in enumerate(TOWN) for n in eighths(b, [m or None for m in bar])]
+    low = [(b * 4, r, 2) for b, r in enumerate(TOWN_ROOTS)]
+    out = render(TOWN_BPM, 8, [(lambda m, d: tape(midi(m), d), notes, 0.5), (lambda m, d: tape(midi(m - 12), d), notes, 0.13), (lambda m, d: tape(midi(m), d, ring=0.7), low, 0.2)], 1.0)
+    return echoed(out, 60 / TOWN_BPM)
+
+
+def town_dark():
+    """The same tune at night: lower, half its notes gone, a drone and a slow heart under it."""
+    notes = [(b * 4 + i * 0.5, m - 12, 1.0) for b, bar in enumerate(TOWN) for i, m in enumerate(bar) if m and i % 2 == 0]
+    beat = 60 / TOWN_BPM
+    out = render(TOWN_BPM, 8, [(lambda m, d: tape(midi(m), d, ring=0.5, bright=0.35), notes, 0.42)], 1.0)
+    out = echoed(out, beat, 0.32)
+    t = np.arange(len(out)) / SR
+    flat = 2 ** (-0.45 / 12)
+    out += lp(saw(midi(40) * flat, t, 14) + saw(midi(47) * flat, t, 14) * 0.7, 520) * (0.8 + 0.2 * np.sin(2 * np.pi * t / (beat * 4))) * 0.2
+    out += lp(saw(midi(83) * flat, t, 5) + saw(midi(84) * flat, t, 5), 3000) * (0.5 + 0.5 * np.sin(2 * np.pi * 11 * t)) * 0.022
+    for b in range(16):
+        place(out, kick(0.5), b * 2 * beat)
+        place(out, kick(0.32), b * 2 * beat + 0.24)
+    return out
+
+
+def town_home():
+    """The same tune come right: its major chords held under it, a bell over it, a round bass."""
+    up = {75: 74}  # the one sour note, sweetened
+    notes = [(b * 4 + i * 0.5, up.get(m, m), 0.5) for b, bar in enumerate(TOWN) for i, m in enumerate(bar) if m]
+    chords = [(55, 59, 62), (55, 59, 64), (52, 55, 60), (54, 57, 60, 62), (55, 59, 62), (55, 59, 62), (52, 55, 60), (54, 57, 62)]
+    roots = [43, 52, 48, 50, 43, 47, 48, 50]
+    pads = [(b * 4, ch, 4) for b, ch in enumerate(chords)]
+    bass = [(b * 4 + o, r, 1.5) for b, r in enumerate(roots) for o in (0, 2)]
+    out = render(TOWN_BPM, 8, [(lambda m, d: tape(midi(m), d, 0.0), notes, 0.44), (lambda m, d: bell(midi(m + 12), d), notes[::2], 0.07), (lambda m, d: tape(midi(m), d, 0.0, ring=0.6), bass, 0.34)], 1.0)
+    out += render(TOWN_BPM, 8, [(lambda ch, d: pad([midi(x) for x in ch], d, 1500), pads, 0.34)], 1.0)
+    return echoed(out, 60 / TOWN_BPM, 0.15)
+
+
+TRACKS = {"town": (town, 1.0), "townDark": (town_dark, 1.0), "townHome": (town_home, 1.0), "quirky": (quirky, 1.0), "oldtime": (oldtime, 0.9), "holy": (holy, 1.0), "grind": (grind, 0.85), "suspense": (suspense, 1.0), "boss": (boss, 0.85), "bouncy": (bouncy, 0.85), "sad": (sad, 0.9), "warm": (warm, 0.9), "march": (march, 0.85), "tense": (tense, 0.9), "epic": (epic, 0.85), "hype": (hype, 0.85)}
 
 # ---- the sound gags
 
@@ -962,7 +1028,55 @@ def rimshot():
     return out * 0.9
 
 
-SFX = {"rimshot": rimshot, "siren": siren, "cough": cough, "snore": snore, "scream": scream, "glitch": glitch, "rumble": rumble, "fire": fire, "zip": zip_, "creak": creak, "choir": choir, "engine": engine, "magic": magic, "plane": plane, "rocket": rocket, "skate": skate, "fwump": fwump, "thunder": thunder, "bell": school_bell, "typing": typing, "page": page, "scribble": scribble, "crickets": crickets, "clack": clack, "gasp": gasp, "heartbeat": heartbeat, "roar": roar, "lightsOff": lightsOff, "hit": hit, "victory": victory, "sting": sting, "dribble": dribble, "buzzer": buzzer, "slam": slam, "cheer": cheer, "boom": boom, "whoosh": whoosh, "boing": boing, "trombone": trombone, "pop": pop, "step": step, "stomp": stomp, "thud": thud, "click": click, "door": door, "knock": knock, "slide": slide, "crash": crash, "bonk": bonk, "chime": chime, "drumroll": drumroll, "scratch": scratch}
+def yell():
+    """Someone shouting with no words in it: three rough syllables, their vowels sliding."""
+    out = np.zeros(int(0.6 * SR))
+    for i, (f0, a, b) in enumerate(((210, 750, 1250), (235, 560, 1750), (195, 700, 1100))):
+        t = t_of(0.17)
+        ph = 2 * np.pi * np.cumsum(f0 * (1 + 0.12 * np.sin(np.pi * t / 0.17) + 0.02 * np.sin(2 * np.pi * 31 * t))) / SR
+        raw = sum(np.sin(k * ph) / k**0.6 for k in range(1, 22))
+        x = bp(raw, a * 0.75, a * 1.3) + 0.7 * bp(raw, b * 0.8, b * 1.25)
+        place(out, np.tanh(x * 0.8) * env(len(t), 0.02, 0.04), i * 0.195)
+    return out * 0.7
+
+
+def mute():
+    """The sound switched off: a click and a note that falls away to nothing."""
+    t = t_of(0.3)
+    f = 620 * np.exp(-t / 0.16) + 90
+    out = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / 0.09) * 0.8
+    place(out, click(), 0)
+    return out
+
+
+def shrink():
+    """Something huge made small: a tone sliding up as it goes, its body gone out of it."""
+    t = t_of(0.5)
+    f = 160 * (1500 / 160) ** (t / 0.5)
+    ph = 2 * np.pi * np.cumsum(f * (1 + 0.03 * np.sin(2 * np.pi * 18 * t))) / SR
+    return (np.sin(ph) + 0.4 * np.sin(2 * ph) * np.exp(-t / 0.2)) * env(len(t), 0.02, 0.12) * 0.55
+
+
+def squeak():
+    """A very small foot stamped."""
+    t = t_of(0.06)
+    f = 1900 + 900 * np.sin(np.pi * t / 0.06)
+    return np.sin(2 * np.pi * np.cumsum(f) / SR) * env(len(t), 0.006, 0.03) * 0.5
+
+
+def snip():
+    """Scissors: the blades sliding open, then shut."""
+    out = np.zeros(int(0.34 * SR))
+    for at, dur, lvl in ((0.0, 0.1, 0.5), (0.13, 0.09, 1.0)):
+        t = t_of(dur)
+        x = hp(noise(len(t)), 4200) * np.clip(t / (dur * 0.8), 0, 1) ** 2 * 0.7
+        place(out, x * lvl, at)
+        ring = t_of(0.12)
+        place(out, (np.sin(2 * np.pi * 3900 * ring) + 0.6 * np.sin(2 * np.pi * 6100 * ring)) * np.exp(-ring / 0.02) * 0.5 * lvl, at + dur)
+    return out
+
+
+SFX = {"yell": yell, "mute": mute, "shrink": shrink, "squeak": squeak, "snip": snip, "rimshot": rimshot, "siren": siren, "cough": cough, "snore": snore, "scream": scream, "glitch": glitch, "rumble": rumble, "fire": fire, "zip": zip_, "creak": creak, "choir": choir, "engine": engine, "magic": magic, "plane": plane, "rocket": rocket, "skate": skate, "fwump": fwump, "thunder": thunder, "bell": school_bell, "typing": typing, "page": page, "scribble": scribble, "crickets": crickets, "clack": clack, "gasp": gasp, "heartbeat": heartbeat, "roar": roar, "lightsOff": lightsOff, "hit": hit, "victory": victory, "sting": sting, "dribble": dribble, "buzzer": buzzer, "slam": slam, "cheer": cheer, "boom": boom, "whoosh": whoosh, "boing": boing, "trombone": trombone, "pop": pop, "step": step, "stomp": stomp, "thud": thud, "click": click, "door": door, "knock": knock, "slide": slide, "crash": crash, "bonk": bonk, "chime": chime, "drumroll": drumroll, "scratch": scratch}
 
 
 def swish():
