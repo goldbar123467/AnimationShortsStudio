@@ -1233,6 +1233,33 @@ def fizzle():
 SFX["fizzle"] = fizzle
 
 
+def splash():
+    """A great deal of water landing: a slap, a roar of spray, the drops after."""
+    t = t_of(1.5)
+    slap = lp(noise(len(t)), 500) * np.exp(-t / 0.12) * 1.3
+    spray = bp(noise(len(t)), 700, 6500) * np.clip(t / 0.03, 0, 1) * np.exp(-t / 0.38) * 0.8
+    out = slap + spray
+    for i in range(14):
+        d = t_of(0.07)
+        f = 700 + 90 * ((i * 7) % 11)
+        place(out, np.sin(2 * np.pi * np.cumsum(f * (1 + 2.5 * d / 0.07)) / SR) * np.exp(-d / 0.02) * 0.14, 0.45 + 0.07 * i)
+    return out * env(len(out), 0.004, 0.3)
+
+
+def bubbles():
+    """Bubbles going up under water: small round blips, each sliding higher."""
+    out = np.zeros(int(0.9 * SR))
+    for i in range(11):
+        d = t_of(0.075)
+        f = 260 + 70 * ((i * 5) % 7) + 22 * i
+        place(out, np.sin(2 * np.pi * np.cumsum(f * (1 + 1.1 * d / 0.075)) / SR) * np.sin(np.pi * d / 0.075) * 0.5, 0.02 + 0.071 * i + 0.012 * (i % 3))
+    return out
+
+
+SFX["splash"] = splash
+SFX["bubbles"] = bubbles
+
+
 # ---- each place's background sound (`AirKind`, src/shorts/short.ts): made for the stretch it lasts, at a set level
 
 
@@ -1335,6 +1362,51 @@ def air_bed(kind, dur):
         return air_bed("room", dur)
     rms = np.sqrt(np.mean(x**2)) + 1e-9
     return x / rms, level
+
+
+def burp():
+    """Something very big that has eaten too fast: a low rattle that opens up, slides and stops."""
+    t = t_of(0.75)
+    f = 78 + 34 * np.sin(np.pi * t / 0.75) - 22 * t
+    ph = 2 * np.pi * np.cumsum(f * (1 + 0.05 * np.sin(2 * np.pi * 13 * t))) / SR
+    raw = sum(np.sin(k * ph) / k**0.7 for k in range(1, 26)) * (0.72 + 0.28 * np.sin(2 * np.pi * 27 * t))
+    x = bp(raw, 230, 620) + 0.6 * bp(raw, 700, 1300) * np.clip(t / 0.3, 0, 1) + 0.5 * lp(raw, 160)
+    return np.tanh(x * 0.6) * env(len(t), 0.03, 0.12)
+
+
+SFX["burp"] = burp
+
+
+def crack():
+    """Something giving way: a sharp snap, then two or three smaller ones running on from it."""
+    out = np.zeros(int(0.45 * SR))
+    for at, level, hz in ((0.0, 1.0, 1900), (0.05, 0.5, 2600), (0.11, 0.65, 2200), (0.2, 0.3, 3100)):
+        t = t_of(0.12)
+        snap = hp(noise(len(t)), hz * 0.6) * np.exp(-t / 0.006) + np.sin(2 * np.pi * hz * t) * np.exp(-t / 0.012) * 0.4
+        place(out, snap * level, at)
+    return out * 0.8
+
+
+def shatter():
+    """China or glass going to pieces: a hard hit, a burst of splinters, and bits still ringing as they land."""
+    rng = np.random.default_rng(12)
+    out = np.zeros(int(1.3 * SR))
+    t = t_of(0.4)
+    place(out, hp(noise(len(t)), 2200) * np.exp(-t / 0.05) * 0.8 + np.sin(2 * np.pi * 190 * t) * np.exp(-t / 0.03) * 0.5, 0)
+    for _ in range(34):
+        # each splinter a short bright ring, thinning out as they settle
+        at = rng.exponential(0.2)
+        if at > 1.0:
+            continue
+        t = t_of(0.22)
+        f = rng.uniform(2400, 7200)
+        ring = np.sin(2 * np.pi * f * t) + 0.4 * np.sin(2 * np.pi * f * 1.52 * t)
+        place(out, ring * np.exp(-t / rng.uniform(0.02, 0.06)) * 0.22 * (1 - 0.6 * at), at)
+    return np.tanh(out * 1.2) * 0.8
+
+
+SFX["crack"] = crack
+SFX["shatter"] = shatter
 
 
 def reverb(x, wet=0.16, length=1.1):
