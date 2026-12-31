@@ -53,7 +53,9 @@ A script can hit every beat and still be a bad story: the jokes don't cause the 
 
 The town's old superheroes are out of a job, and Claude Code does it now, with a sixth-grade boy as his partner: Batman and Robin, solving the town's problems and crimes. Claude fixes things the way code does (undo, drag and drop, a changed label); the boy does the one thing Claude can't. Each episode is its own finished story.
 
-Their looks are `claude` (his mark on his chest), `sidekick`, and `sidekickHero` with the cape he earns in episode 1. `burst` in `src/shorts/rig.ts` draws Claude's mark for signs and the signal on the moon. Captain Volt, the fired hero who came back in episode 1, now works as the town's charger. In episode 2 the boy copied Claude into one who only says yes; that copy, Claude (1), now lives on the moon.
+Their looks are `claude` (his mark on his chest), `sidekick`, and `sidekickHero` with the cape he earns in episode 1. `burst` in `src/shorts/rig.ts` draws Claude's mark for signs and the signal on the moon. Captain Volt, the fired hero who came back in episode 1, now works as the town's charger. In episode 2 the boy copied Claude into one who only says yes; that copy, Claude (1), now lives on the moon. The other two fired heroes have come back too: Miss Print, who can't leave a mistake alone (3), and Captain Mind, who reads minds and now calls his mom (6). The bug who ate everything beginning with S eats the school's spinach (5), and ChatGPT is the town's second superhero, an equal and a friend (7).
+
+What has carried every episode the owner liked: one real coding idea, taken literally (undo, copy and paste, a memory that resets, an endless loop, a rename, a password, a merge conflict), and one embarrassing habit of the boy's that turns out to be exactly what it needs. Used so far: carrying the charger, his bib of a cape, spelling friend wrong, breaking everything, talking to a rubber duck, never telling his mom he loves her, not being able to choose.
 
 ## 3. What the prompt means here
 
